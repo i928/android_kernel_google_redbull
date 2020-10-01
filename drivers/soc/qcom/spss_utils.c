@@ -842,6 +842,11 @@ end:
 		goto out;
 	}
 
+	if (!is_cmac_and_iar_feature_supported) {
+		pr_info("legacy SPSS not support cmac & iar feature.\n");
+		goto out;
+	}
+
 	/* PIL-SPSS area */
 	np = of_parse_phandle(node, "pil-mem", 0);
 	if (!np) {
