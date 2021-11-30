@@ -36,6 +36,8 @@ else
     ifeq ($(CONFIG_ARCH_SDM845),y)
         subdir-y += qcom
         subdir-y += google
+    else ifeq ($(CONFIG_ARCH_SM8150),y)
+        subdir-y += qcom
     else
         subdir-y += vendor
     endif
