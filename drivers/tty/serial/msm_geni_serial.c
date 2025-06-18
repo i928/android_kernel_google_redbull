@@ -1544,7 +1544,14 @@ static void msm_geni_serial_set_manual_flow(bool enable,
 
 static bool legacy_machine_check_geni(void)
 {
-	return of_machine_is_compatible("qcom,sdm845");
+	return ((of_machine_is_compatible("qcom,sdm845"))	||
+			(of_machine_is_compatible("qcom,atoll")) 	||
+			(of_machine_is_compatible("qcom,qcs405")) 	||
+			(of_machine_is_compatible("qcom,sdmshrike"))||
+			(of_machine_is_compatible("qcom,sm6150"))	||
+			(of_machine_is_compatible("qcom,sdmmagpie"))||
+			(of_machine_is_compatible("qcom,sm8150")) 	||
+			(of_machine_is_compatible("qcom,trinket")));
 }
 
 static int stop_rx_sequencer(struct uart_port *uport)
