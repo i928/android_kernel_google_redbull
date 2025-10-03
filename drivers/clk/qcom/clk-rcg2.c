@@ -383,6 +383,20 @@ static int _determine_parent_and_update_div(struct clk_hw *hw,
 }
 #endif
 
+#if !defined(CONFIG_ARCH_SDM845)
+/* sm8150 (duckyduckG 90d36228818b): legacy RCG handling chosen at runtime */
+static bool legacy_machine_check(void)
+{
+	return ((of_machine_is_compatible("qcom,atoll")) 	||
+			(of_machine_is_compatible("qcom,qcs405")) 	||
+			(of_machine_is_compatible("qcom,sdmshrike"))||
+			(of_machine_is_compatible("qcom,sm6150"))	||
+			(of_machine_is_compatible("qcom,sdmmagpie"))||
+			(of_machine_is_compatible("qcom,sm8150")) 	||
+			(of_machine_is_compatible("qcom,trinket")));
+}
+#endif
+
 static int _freq_tbl_determine_rate(struct clk_hw *hw, const struct freq_tbl *f,
 				    struct clk_rate_request *req,
 				    enum freq_policy policy)
@@ -416,8 +430,10 @@ static int _freq_tbl_determine_rate(struct clk_hw *hw, const struct freq_tbl *f,
 	clk_flags = clk_hw_get_flags(hw);
 	p = clk_hw_get_parent_by_index(hw, index);
 #if !defined(CONFIG_ARCH_SDM845)
-	if (!p)
-		return -EINVAL;
+	if (!legacy_machine_check()) {
+		if (!p)
+			return -EINVAL;
+	}
 #endif
 
 	if (clk_flags & CLK_SET_RATE_PARENT) {
@@ -454,6 +470,22 @@ static int _freq_tbl_determine_rate(struct clk_hw *hw, const struct freq_tbl *f,
 		ret = _determine_parent_and_update_div(hw, f, p);
 		if (ret)
 			pr_err("Failed to update the div value\n");
+	} else if ((f->src_freq != FIXED_FREQ_SRC) &&
+					legacy_machine_check()) {
+		struct clk_rate_request parent_req = { };
+
+		rate = parent_req.rate = f->src_freq;
+		parent_req.best_parent_hw = p;
+		ret = __clk_determine_rate(p, &parent_req);
+		if (ret)
+			return ret;
+
+		ret = clk_set_rate(p->clk, parent_req.rate);
+		if (ret) {
+			pr_err("Failed set rate(%lu) on parent for non-fixed source\n",
+							parent_req.rate);
+			return ret;
+		}
 	}
 #else
 	if (f->src_freq != FIXED_FREQ_SRC) {
