@@ -4,7 +4,7 @@
  */
 
 #include "sm8150-wcd.dtsi"
-#include "msm-wsa881x.dtsi"
+#include "msm-wsa881x-sm8150.dtsi"
 #include <dt-bindings/clock/qcom,audio-ext-clk.h>
 
 &snd_9360 {

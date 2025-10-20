@@ -16,7 +16,7 @@
 #size-cells = <0>;
 
 #include "smb1390.dtsi"
-#include "smb1355.dtsi"
+#include "smb1355-sm8150.dtsi"
 };
 
 &qupv3_se12_2uart {
@@ -41,7 +41,7 @@
 
 	mtp_batterydata: qcom,battery-data {
 		qcom,batt-id-range-pct = <15>;
-		#include "fg-gen4-batterydata-alium-3600mah.dtsi"
+		#include "battery/fg-gen4-batterydata-alium-3600mah.dtsi"
 	};
 
 	extcon_usb1: extcon_usb1 {
