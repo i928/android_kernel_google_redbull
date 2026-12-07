@@ -210,7 +210,7 @@ static ssize_t power_supply_show_property(struct device *dev,
 		break;
 /* david.liu@bsp, 20171023 Battery & Charging porting */
 	case POWER_SUPPLY_PROP_OEM_TYPEC_CC_ORIENTATION:
-		ret = snprintf(buf, sizeof(buf), "%s\n",
+		ret = snprintf(buf, PAGE_SIZE, "%s\n",
 			      cc_orientation_text[value.intval]);
 		break;
 	case POWER_SUPPLY_PROP_TYPEC_SRC_RP:
