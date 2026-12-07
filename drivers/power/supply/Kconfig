@@ -335,6 +335,17 @@ config BATTERY_MAX17040
 	  in handheld and portable equipment. The MAX17040 is configured
 	  to operate with a single lithium cell
 
+config BATTERY_MAX1720X
+	tristate "Maxim MAX17201/MAX17205/MAX17301/MAX17305 Fuel Gauge"
+	depends on I2C
+	help
+	  MAX17x01 is a family of fuel-gauge systems for lithium-ion (Li+)
+	  batteries in handheld and portable equipment. MAX17x01 are
+	  configured to operate with a single lithium cell, the MAX17x05
+	  can operate with multiple cells. Support for the MAX1730x family
+	  is experimental.
+	  Say Y to include support for the MAX17x01/MAX17x05 Fuel Gauges.
+
 config BATTERY_MAX17042
 	tristate "Maxim MAX17042/17047/17050/8997/8966 Fuel Gauge"
 	depends on I2C
@@ -647,5 +658,6 @@ config CHARGER_CROS_USBPD
 	  that into power_supply properties.
 
 source "drivers/power/supply/qcom/Kconfig"
+source "drivers/power/supply/google/Kconfig"
 
 endif # POWER_SUPPLY

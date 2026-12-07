@@ -1,6 +1,13 @@
-// SPDX-License-Identifier: GPL-2.0-only
-/*
- * Copyright (c) 2015-2017, 2019 The Linux Foundation. All rights reserved.
+/* Copyright (c) 2015-2017, 2019 The Linux Foundation. All rights reserved.
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 and
+ * only version 2 as published by the Free Software Foundation.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
  */
 
 #include <linux/debugfs.h>
@@ -642,7 +649,7 @@ out:
 	unlock_votable(votable);
 	return rc;
 }
-DEFINE_DEBUGFS_ATTRIBUTE(votable_force_ops, force_active_get, force_active_set,
+DEFINE_SIMPLE_ATTRIBUTE(votable_force_ops, force_active_get, force_active_set,
 		"%lld\n");
 
 static int show_votable_clients(struct seq_file *m, void *data)
@@ -702,6 +709,32 @@ static const struct file_operations votable_status_ops = {
 	.release	= single_release,
 };
 
+#ifdef CONFIG_LOCKDEP
+/*
+ * One lock class per votable: a votable's callback commonly votes on another
+ * votable (e.g. smblib_dc_icl_vote_callback), which with one shared class
+ * lockdep reports as recursive locking and then turns itself off. Separate
+ * classes also let it check the ordering between votables. Lockdep needs
+ * static keys, hence the array; votables past its end share the last one.
+ */
+#define VOTABLE_LOCK_CLASSES	96
+static struct lock_class_key votable_lock_keys[VOTABLE_LOCK_CLASSES];
+static atomic_t votable_lock_next = ATOMIC_INIT(0);
+
+static void votable_lock_init(struct votable *votable)
+{
+	int i = atomic_inc_return(&votable_lock_next) - 1;
+
+	__mutex_init(&votable->vote_lock, "&votable->vote_lock",
+		     &votable_lock_keys[min(i, VOTABLE_LOCK_CLASSES - 1)]);
+}
+#else
+static void votable_lock_init(struct votable *votable)
+{
+	mutex_init(&votable->vote_lock);
+}
+#endif
+
 struct votable *create_votable(const char *name,
 				int votable_type,
 				int (*callback)(struct votable *votable,
@@ -748,7 +781,7 @@ struct votable *create_votable(const char *name,
 	votable->type = votable_type;
 	votable->data = data;
 	votable->override_result = -EINVAL;
-	mutex_init(&votable->vote_lock);
+	votable_lock_init(votable);
 
 	/*
 	 * Because effective_result and client states are invalid

@@ -1,10 +1,17 @@
-// SPDX-License-Identifier: GPL-2.0-only
-/* Copyright (c) 2016-2021, The Linux Foundation. All rights reserved.
+/* Copyright (c) 2016-2020, The Linux Foundation. All rights reserved.
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 and
+ * only version 2 as published by the Free Software Foundation.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
  */
 
 #define pr_fmt(fmt)	"FG: %s: " fmt, __func__
 
-#include <linux/debugfs.h>
 #include <linux/ktime.h>
 #include <linux/of.h>
 #include <linux/spinlock.h>
@@ -17,8 +24,6 @@
 #include <linux/qpnp/qpnp-misc.h>
 #include "fg-core.h"
 #include "fg-reg.h"
-/* david.liu@bsp, 20171023 Battery & Charging porting */
-#include <linux/power/oem_external_fg.h>
 
 #define FG_GEN3_DEV_NAME	"qcom,fg-gen3"
 
@@ -127,8 +132,6 @@
 #define KI_COEFF_MED_DISCHG_v2_OFFSET	0
 #define KI_COEFF_HI_DISCHG_v2_WORD	10
 #define KI_COEFF_HI_DISCHG_v2_OFFSET	1
-#define KI_COEFF_HI_CHG_v2_WORD		11
-#define KI_COEFF_HI_CHG_v2_OFFSET	2
 #define DELTA_BSOC_THR_v2_WORD		12
 #define DELTA_BSOC_THR_v2_OFFSET	3
 #define DELTA_MSOC_THR_v2_WORD		13
@@ -157,14 +160,6 @@
 #define KI_COEFF_MAX			62200
 #define KI_COEFF_SOC_LEVELS		3
 #define BATT_THERM_NUM_COEFFS		3
-
-/* david.liu@bsp, 20171023 Battery & Charging porting */
-static void oem_update_cc_cv_setpoint(struct fg_dev *fg,
-	int cv_float_point);
-static void oneplus_set_allow_read_iic(struct fg_dev *fg,
-	bool status);
-static void oneplus_set_lcd_off_status(struct fg_dev *fg,
-	bool status);
 
 static struct fg_irq_info fg_irqs[FG_GEN3_IRQ_MAX];
 
@@ -217,10 +212,8 @@ struct fg_dt_props {
 	int     sync_sleep_threshold_ma;
 	int	bmd_en_delay_ms;
 	int	ki_coeff_full_soc_dischg;
-	int	ki_coeff_hi_chg;
 	int	jeita_thresholds[NUM_JEITA_LEVELS];
 	int	ki_coeff_soc[KI_COEFF_SOC_LEVELS];
-	int	ki_coeff_low_dischg[KI_COEFF_SOC_LEVELS];
 	int	ki_coeff_med_dischg[KI_COEFF_SOC_LEVELS];
 	int	ki_coeff_hi_dischg[KI_COEFF_SOC_LEVELS];
 	int	slope_limit_coeffs[SLOPE_LIMIT_NUM_COEFFS];
@@ -389,17 +382,11 @@ static struct fg_sram_param pmi8998_v2_sram_params[] = {
 		ESR_TIMER_CHG_INIT_OFFSET, 2, 1, 1, 0, fg_encode_default, NULL),
 	PARAM(ESR_PULSE_THRESH, ESR_PULSE_THRESH_WORD, ESR_PULSE_THRESH_OFFSET,
 		1, 100000, 390625, 0, fg_encode_default, NULL),
-	PARAM(KI_COEFF_LOW_DISCHG, KI_COEFF_LOW_DISCHG_v2_WORD,
-		KI_COEFF_LOW_DISCHG_v2_OFFSET, 1, 1000, 244141, 0,
-		fg_encode_default, NULL),
 	PARAM(KI_COEFF_MED_DISCHG, KI_COEFF_MED_DISCHG_v2_WORD,
 		KI_COEFF_MED_DISCHG_v2_OFFSET, 1, 1000, 244141, 0,
 		fg_encode_default, NULL),
 	PARAM(KI_COEFF_HI_DISCHG, KI_COEFF_HI_DISCHG_v2_WORD,
 		KI_COEFF_HI_DISCHG_v2_OFFSET, 1, 1000, 244141, 0,
-		fg_encode_default, NULL),
-	PARAM(KI_COEFF_HI_CHG, KI_COEFF_HI_CHG_v2_WORD,
-		KI_COEFF_HI_CHG_v2_OFFSET, 1, 1000, 244141, 0,
 		fg_encode_default, NULL),
 	PARAM(KI_COEFF_FULL_SOC, KI_COEFF_FULL_SOC_WORD,
 		KI_COEFF_FULL_SOC_OFFSET, 1, 1000, 244141, 0,
@@ -474,67 +461,19 @@ static struct fg_alg_flag pmi8998_v2_alg_flags[] = {
 };
 
 static int fg_gen3_debug_mask;
+module_param_named(
+	debug_mask, fg_gen3_debug_mask, int, 0600
+);
 
 static bool fg_profile_dump;
-static ssize_t profile_dump_show(struct device *dev, struct device_attribute
-				*attr, char *buf)
-{
-	return scnprintf(buf, PAGE_SIZE, "%c\n", fg_profile_dump ? 'Y' : 'N');
-}
-
-static ssize_t profile_dump_store(struct device *dev,
-		struct device_attribute *attr, const char *buf, size_t count)
-{
-	bool val;
-
-	if (kstrtobool(buf, &val))
-		return -EINVAL;
-
-	fg_profile_dump = val;
-
-	return count;
-}
-static DEVICE_ATTR_RW(profile_dump);
-
-/* david.liu@bsp, 20171023 Battery & Charging porting */
-void external_battery_gauge_register(
-				struct external_battery_gauge *batt_gauge)
-{
-	if (external_fg) {
-		external_fg = batt_gauge;
-		pr_err("multiple battery gauge called\n");
-	} else
-		external_fg = batt_gauge;
-}
-EXPORT_SYMBOL(external_battery_gauge_register);
-
-void external_battery_gauge_unregister(
-				struct external_battery_gauge *batt_gauge)
-{
-	external_fg = NULL;
-}
-EXPORT_SYMBOL(external_battery_gauge_unregister);
+module_param_named(
+	profile_dump, fg_profile_dump, bool, 0600
+);
 
 static int fg_sram_dump_period_ms = 20000;
-static ssize_t sram_dump_period_ms_show(struct device *dev,
-			struct device_attribute *attr, char *buf)
-{
-	return scnprintf(buf, PAGE_SIZE, "%d\n", fg_sram_dump_period_ms);
-}
-
-static ssize_t sram_dump_period_ms_store(struct device *dev,
-	struct device_attribute *attr, const char *buf, size_t count)
-{
-	int val;
-
-	if (kstrtos32(buf, 0, &val))
-		return -EINVAL;
-
-	fg_sram_dump_period_ms = val;
-
-	return count;
-}
-static DEVICE_ATTR_RW(sram_dump_period_ms);
+module_param_named(
+	sram_dump_period_ms, fg_sram_dump_period_ms, int, 0600
+);
 
 static int fg_restart_mp;
 static bool fg_sram_dump;
@@ -779,11 +718,6 @@ static int fg_get_prop_capacity(struct fg_dev *fg, int *val)
 	return 0;
 }
 
-static int fg_get_prop_real_capacity(struct fg_dev *fg, int *val)
-{
-	return fg_get_msoc(fg, val);
-}
-
 static int fg_batt_missing_config(struct fg_dev *fg, bool enable)
 {
 	int rc;
@@ -796,8 +730,6 @@ static int fg_batt_missing_config(struct fg_dev *fg, bool enable)
 	return rc;
 }
 
-/* david.liu@bsp, 20171023 Battery & Charging porting */
-#define OP_SW_DEFAULT_ID 200000
 static int fg_get_batt_id(struct fg_dev *fg)
 {
 	struct fg_gen3_chip *chip = container_of(fg, struct fg_gen3_chip, fg);
@@ -822,8 +754,7 @@ static int fg_get_batt_id(struct fg_dev *fg)
 	msleep(chip->dt.bmd_en_delay_ms);
 
 	fg_dbg(fg, FG_STATUS, "batt_id: %d\n", batt_id);
-/* Yangfb@bsp, 20170110 Add OP battery profile */
-	fg->batt_id_ohms = OP_SW_DEFAULT_ID;
+	fg->batt_id_ohms = batt_id;
 out:
 	ret = fg_batt_missing_config(fg, true);
 	if (ret < 0) {
@@ -922,7 +853,7 @@ static inline void get_batt_temp_delta(int delta, u8 *val)
 	default:
 		*val = BTEMP_DELTA_2K;
 		break;
-	}
+	};
 }
 
 static inline void get_esr_meas_current(int curr_ma, u8 *val)
@@ -943,7 +874,7 @@ static inline void get_esr_meas_current(int curr_ma, u8 *val)
 	default:
 		*val = ESR_MEAS_CUR_120MA;
 		break;
-	}
+	};
 
 	*val <<= ESR_PULL_DOWN_IVAL_SHIFT;
 }
@@ -979,11 +910,9 @@ static int fg_delta_bsoc_irq_en_cb(struct votable *votable, void *data,
 
 	if (enable) {
 		enable_irq(fg->irqs[BSOC_DELTA_IRQ].irq);
-		if (fg->irqs[BSOC_DELTA_IRQ].wakeable)
-			enable_irq_wake(fg->irqs[BSOC_DELTA_IRQ].irq);
+		enable_irq_wake(fg->irqs[BSOC_DELTA_IRQ].irq);
 	} else {
-		if (fg->irqs[BSOC_DELTA_IRQ].wakeable)
-			disable_irq_wake(fg->irqs[BSOC_DELTA_IRQ].irq);
+		disable_irq_wake(fg->irqs[BSOC_DELTA_IRQ].irq);
 		disable_irq_nosync(fg->irqs[BSOC_DELTA_IRQ].irq);
 	}
 
@@ -1373,14 +1302,12 @@ out:
 	mutex_unlock(&chip->cl.lock);
 }
 
-#define KI_COEFF_LOW_DISCHG_DEFAULT	800
 #define KI_COEFF_MED_DISCHG_DEFAULT	1500
 #define KI_COEFF_HI_DISCHG_DEFAULT	2200
 static int fg_adjust_ki_coeff_dischg(struct fg_dev *fg)
 {
 	struct fg_gen3_chip *chip = container_of(fg, struct fg_gen3_chip, fg);
 	int rc, i, msoc;
-	int ki_coeff_low = KI_COEFF_LOW_DISCHG_DEFAULT;
 	int ki_coeff_med = KI_COEFF_MED_DISCHG_DEFAULT;
 	int ki_coeff_hi = KI_COEFF_HI_DISCHG_DEFAULT;
 	u8 val;
@@ -1397,22 +1324,10 @@ static int fg_adjust_ki_coeff_dischg(struct fg_dev *fg)
 	if (fg->charge_status == POWER_SUPPLY_STATUS_DISCHARGING) {
 		for (i = KI_COEFF_SOC_LEVELS - 1; i >= 0; i--) {
 			if (msoc < chip->dt.ki_coeff_soc[i]) {
-				ki_coeff_low = chip->dt.ki_coeff_low_dischg[i];
 				ki_coeff_med = chip->dt.ki_coeff_med_dischg[i];
 				ki_coeff_hi = chip->dt.ki_coeff_hi_dischg[i];
 			}
 		}
-	}
-
-	fg_encode(fg->sp, FG_SRAM_KI_COEFF_LOW_DISCHG, ki_coeff_low, &val);
-	rc = fg_sram_write(fg,
-			fg->sp[FG_SRAM_KI_COEFF_LOW_DISCHG].addr_word,
-			fg->sp[FG_SRAM_KI_COEFF_LOW_DISCHG].addr_byte, &val,
-			fg->sp[FG_SRAM_KI_COEFF_LOW_DISCHG].len,
-			FG_IMA_DEFAULT);
-	if (rc < 0) {
-		pr_err("Error in writing ki_coeff_low, rc=%d\n", rc);
-		return rc;
 	}
 
 	fg_encode(fg->sp, FG_SRAM_KI_COEFF_MED_DISCHG, ki_coeff_med, &val);
@@ -1437,8 +1352,8 @@ static int fg_adjust_ki_coeff_dischg(struct fg_dev *fg)
 		return rc;
 	}
 
-	fg_dbg(fg, FG_STATUS, "Wrote ki_coeff_low %d ki_coeff_med %d ki_coeff_hi %d\n",
-		ki_coeff_low, ki_coeff_med, ki_coeff_hi);
+	fg_dbg(fg, FG_STATUS, "Wrote ki_coeff_med %d ki_coeff_hi %d\n",
+		ki_coeff_med, ki_coeff_hi);
 	return 0;
 }
 
@@ -2481,7 +2396,7 @@ static const char *fg_get_cycle_counts(struct fg_dev *fg)
 			return NULL;
 		}
 
-		len += scnprintf(buf+len, 8, "%d ", chip->cyc_ctr.count[i]);
+		len += snprintf(buf+len, 8, "%d ", chip->cyc_ctr.count[i]);
 	}
 	mutex_unlock(&chip->cyc_ctr.lock);
 
@@ -3023,24 +2938,22 @@ resched:
 			msecs_to_jiffies(fg_sram_dump_period_ms));
 }
 
-static ssize_t sram_dump_en_store(struct device *dev, struct device_attribute
-		*attr, const char *buf, size_t count)
+static int fg_sram_dump_sysfs(const char *val, const struct kernel_param *kp)
 {
 	int rc;
 	struct power_supply *bms_psy;
 	struct fg_gen3_chip *chip;
 	struct fg_dev *fg;
 	bool old_val = fg_sram_dump;
-	bool store_val;
 
-	if (kstrtobool(buf, &store_val)) {
-		pr_err("Unable to set fg_sram_dump\n");
-		return -EINVAL;
+	rc = param_set_bool(val, kp);
+	if (rc) {
+		pr_err("Unable to set fg_sram_dump: %d\n", rc);
+		return rc;
 	}
-	fg_sram_dump = store_val;
 
 	if (fg_sram_dump == old_val)
-		goto exit;
+		return 0;
 
 	bms_psy = power_supply_get_by_name("bms");
 	if (!bms_psy) {
@@ -3056,32 +2969,28 @@ static ssize_t sram_dump_en_store(struct device *dev, struct device_attribute
 	else
 		cancel_delayed_work_sync(&fg->sram_dump_work);
 
-exit:
-	rc = count;
-	return rc;
+	return 0;
 }
 
-static ssize_t sram_dump_en_show(struct device *dev, struct device_attribute
-		*attr, char *buf)
-{
-	return scnprintf(buf, PAGE_SIZE, "%c\n", fg_sram_dump ? 'Y' : 'N');
-}
-static DEVICE_ATTR_RW(sram_dump_en);
+static struct kernel_param_ops fg_sram_dump_ops = {
+	.set = fg_sram_dump_sysfs,
+	.get = param_get_bool,
+};
 
-static ssize_t restart_store(struct device *dev, struct device_attribute
-		*attr, const char *buf, size_t count)
+module_param_cb(sram_dump_en, &fg_sram_dump_ops, &fg_sram_dump, 0644);
+
+static int fg_restart_sysfs(const char *val, const struct kernel_param *kp)
 {
 	int rc;
 	struct power_supply *bms_psy;
 	struct fg_gen3_chip *chip;
 	struct fg_dev *fg;
-	int val;
 
-	if (kstrtos32(buf, 10, &val)) {
-		pr_err("Unable to set fg_restart_mp\n");
-		return -EINVAL;
+	rc = param_set_int(val, kp);
+	if (rc) {
+		pr_err("Unable to set fg_restart_mp: %d\n", rc);
+		return rc;
 	}
-	fg_restart_mp = val;
 
 	if (fg_restart_mp != 1) {
 		pr_err("Bad value %d\n", fg_restart_mp);
@@ -3091,13 +3000,10 @@ static ssize_t restart_store(struct device *dev, struct device_attribute
 	bms_psy = power_supply_get_by_name("bms");
 	if (!bms_psy) {
 		pr_err("bms psy not found\n");
-		goto exit;
+		return 0;
 	}
 
 	chip = power_supply_get_drvdata(bms_psy);
-	if (!chip)
-		return -ENODEV;
-
 	fg = &chip->fg;
 	rc = fg_restart(fg, SOC_READY_WAIT_TIME_MS);
 	if (rc < 0) {
@@ -3106,26 +3012,15 @@ static ssize_t restart_store(struct device *dev, struct device_attribute
 	}
 
 	pr_info("FG restart done\n");
-exit:
-	rc = count;
 	return rc;
 }
 
-static ssize_t restart_show(struct device *dev, struct device_attribute
-		*attr, char *buf)
-{
-	return scnprintf(buf, PAGE_SIZE, "%d\n", fg_restart_mp);
-}
-static DEVICE_ATTR_RW(restart);
-
-static struct attribute *fg_attrs[] = {
-	&dev_attr_profile_dump.attr,
-	&dev_attr_sram_dump_period_ms.attr,
-	&dev_attr_sram_dump_en.attr,
-	&dev_attr_restart.attr,
-	NULL,
+static struct kernel_param_ops fg_restart_ops = {
+	.set = fg_restart_sysfs,
+	.get = param_get_int,
 };
-ATTRIBUTE_GROUPS(fg);
+
+module_param_cb(restart, &fg_restart_ops, &fg_restart_mp, 0644);
 
 #define HOURS_TO_SECONDS	3600
 #define OCV_SLOPE_UV		10869
@@ -3467,8 +3362,6 @@ out:
 	return rc;
 }
 
-/* david.liu@bsp, 20171023 Battery & Charging porting */
-#define DEFALUT_BATT_TEMP	250
 static int fg_esr_validate(struct fg_dev *fg)
 {
 	struct fg_gen3_chip *chip = container_of(fg, struct fg_gen3_chip, fg);
@@ -3683,54 +3576,22 @@ static int fg_psy_get_property(struct power_supply *psy,
 
 	switch (psp) {
 	case POWER_SUPPLY_PROP_CAPACITY:
-/* david.liu@bsp, 20171023 Battery & Charging porting */
-		if (!get_extern_fg_regist_done())
-			pval->intval = get_prop_pre_shutdown_soc();
-		else if (fg->use_external_fg && external_fg
-				&& external_fg->get_battery_soc)
-			pval->intval = external_fg->get_battery_soc();
-		else
-			pval->intval = 50;
+		rc = fg_get_prop_capacity(fg, &pval->intval);
 		break;
 	case POWER_SUPPLY_PROP_CAPACITY_RAW:
 		rc = fg_get_msoc_raw(fg, &pval->intval);
 		break;
 	case POWER_SUPPLY_PROP_VOLTAGE_NOW:
-/* david.liu@bsp, 20171023 Battery & Charging porting */
-		if (fg->use_external_fg && external_fg
-				&& external_fg->get_battery_mvolts)
-			pval->intval = external_fg->get_battery_mvolts();
+		if (fg->battery_missing)
+			pval->intval = 3700000;
 		else
-			pval->intval = 4000000;
+			rc = fg_get_battery_voltage(fg, &pval->intval);
 		break;
 	case POWER_SUPPLY_PROP_CURRENT_NOW:
-/* david.liu@bsp, 20171023 Battery & Charging porting */
-		if (fg->use_external_fg && external_fg
-				&& external_fg->get_average_current)
-			pval->intval = external_fg->get_average_current();
-		else
-			pval->intval = 0;
+		rc = fg_get_battery_current(fg, &pval->intval);
 		break;
 	case POWER_SUPPLY_PROP_TEMP:
-/* david.liu@bsp, 20171023 Battery & Charging porting */
-		if (!get_extern_fg_regist_done()
-				&& get_extern_bq_present())
-			pval->intval = DEFALUT_BATT_TEMP;
-		else if (fg->use_external_fg && external_fg
-				&& external_fg->get_average_current) {
-			pval->intval = external_fg->get_battery_temperature();
-		} else
-			pval->intval = -400;
-		break;
-       /*yangfb@bsp,add for battery health*/
-	case POWER_SUPPLY_PROP_BATTERY_HEALTH:
-		if (fg->use_external_fg && external_fg
-				&& external_fg->get_batt_health)
-			pval->intval = external_fg->get_batt_health();
-		else if (get_extern_fg_regist_done() == false)
-			pval->intval = -1;
-		else
-			pval->intval = -1;
+		rc = fg_get_battery_temp(fg, &pval->intval);
 		break;
 	case POWER_SUPPLY_PROP_COLD_TEMP:
 		rc = fg_get_jeita_threshold(fg, JEITA_COLD, &pval->intval);
@@ -3767,12 +3628,7 @@ static int fg_psy_get_property(struct power_supply *psy,
 		rc = fg_get_sram_prop(fg, FG_SRAM_OCV, &pval->intval);
 		break;
 	case POWER_SUPPLY_PROP_CHARGE_FULL_DESIGN:
-		if (!get_extern_fg_regist_done() && get_extern_bq_present())
-			pval->intval = -EINVAL;
-		else if (fg->use_external_fg && external_fg && external_fg->get_batt_design_capacity)
-			pval->intval = external_fg->get_batt_design_capacity();
-		else
-			pval->intval = chip->cl.nom_cap_uah;
+		pval->intval = chip->cl.nom_cap_uah;
 		break;
 	case POWER_SUPPLY_PROP_RESISTANCE_ID:
 		pval->intval = fg->batt_id_ohms;
@@ -3796,20 +3652,7 @@ static int fg_psy_get_property(struct power_supply *psy,
 		pval->intval = chip->cl.init_cc_uah;
 		break;
 	case POWER_SUPPLY_PROP_CHARGE_FULL:
-		if (!get_extern_fg_regist_done() && get_extern_bq_present())
-			pval->intval = -EINVAL;
-		else if (fg->use_external_fg && external_fg && external_fg->get_batt_full_chg_capacity)
-			pval->intval = external_fg->get_batt_full_chg_capacity();
-		else
-			pval->intval = chip->cl.learned_cc_uah;
-		break;
-	case POWER_SUPPLY_PROP_REMAINING_CAPACITY:
-		if (!get_extern_fg_regist_done() && get_extern_bq_present())
-			pval->intval = DEFALUT_BATT_TEMP;
-		else if (fg->use_external_fg && external_fg && external_fg->get_batt_remaining_capacity)
-			pval->intval = external_fg->get_batt_remaining_capacity();
-		else
-			pval->intval = -EINVAL;
+		pval->intval = chip->cl.learned_cc_uah;
 		break;
 	case POWER_SUPPLY_PROP_CHARGE_COUNTER:
 		rc = fg_get_charge_counter(fg, &pval->intval);
@@ -3820,6 +3663,9 @@ static int fg_psy_get_property(struct power_supply *psy,
 	case POWER_SUPPLY_PROP_TIME_TO_FULL_AVG:
 		rc = fg_get_time_to_full(fg, &pval->intval);
 		break;
+	case POWER_SUPPLY_PROP_TIME_TO_FULL_NOW:
+		rc = fg_get_time_to_full(fg, &pval->intval);
+		break;
 	case POWER_SUPPLY_PROP_TIME_TO_EMPTY_AVG:
 		rc = fg_get_time_to_empty(fg, &pval->intval);
 		break;
@@ -3828,26 +3674,6 @@ static int fg_psy_get_property(struct power_supply *psy,
 		break;
 	case POWER_SUPPLY_PROP_DEBUG_BATTERY:
 		pval->intval = is_debug_batt_id(fg);
-		break;
-/* david.liu@bsp, 20170303 Add internal FG info */
-	case POWER_SUPPLY_PROP_FG_CAPACITY:
-		rc = fg_get_prop_capacity(fg, &pval->intval);
-		break;
-	case POWER_SUPPLY_PROP_FG_VOLTAGE_NOW:
-		if (fg->battery_missing)
-			pval->intval = 3700000;
-		else
-			rc = fg_get_battery_voltage(fg, &pval->intval);
-		break;
-	case POWER_SUPPLY_PROP_FG_CURRENT_NOW:
-			rc = fg_get_battery_current(fg, &pval->intval);
-		break;
-	case POWER_SUPPLY_PROP_BQ_SOC:
-		if (fg->use_external_fg && external_fg
-			&& external_fg->get_batt_bq_soc)
-			pval->intval = external_fg->get_batt_bq_soc();
-		else
-			pval->intval = 50;
 		break;
 	case POWER_SUPPLY_PROP_CONSTANT_CHARGE_VOLTAGE:
 		rc = fg_get_sram_prop(fg, FG_SRAM_VBATT_FULL, &pval->intval);
@@ -3866,12 +3692,6 @@ static int fg_psy_get_property(struct power_supply *psy,
 	case POWER_SUPPLY_PROP_CC_STEP_SEL:
 		pval->intval = chip->ttf.cc_step.sel;
 		break;
-	case POWER_SUPPLY_PROP_REAL_CAPACITY:
-		rc = fg_get_prop_real_capacity(fg, &pval->intval);
-		break;
-	case POWER_SUPPLY_PROP_FG_RESET_CLOCK:
-		pval->intval = 0;
-		break;
 	default:
 		pr_err("unsupported property %d\n", psp);
 		rc = -EINVAL;
@@ -3884,100 +3704,6 @@ static int fg_psy_get_property(struct power_supply *psy,
 	return 0;
 }
 
-#define BCL_RESET_RETRY_COUNT 4
-static int fg_bcl_reset(struct fg_dev *chip)
-{
-	int i, ret, rc = 0;
-	u8 val, peek_mux;
-	bool success = false;
-
-	/* Read initial value of peek mux1 */
-	rc = fg_read(chip, BATT_INFO_PEEK_MUX1(chip), &peek_mux, 1);
-	if (rc < 0) {
-		pr_err("Error in writing peek mux1, rc=%d\n", rc);
-		return rc;
-	}
-
-	val = 0x83;
-	rc = fg_write(chip, BATT_INFO_PEEK_MUX1(chip), &val, 1);
-	if (rc < 0) {
-		pr_err("Error in writing peek mux1, rc=%d\n", rc);
-		return rc;
-	}
-
-	mutex_lock(&chip->sram_rw_lock);
-	for (i = 0; i < BCL_RESET_RETRY_COUNT; i++) {
-		rc = fg_dma_mem_req(chip, true);
-		if (rc < 0) {
-			pr_err("Error in locking memory, rc=%d\n", rc);
-			goto unlock;
-		}
-
-		rc = fg_read(chip, BATT_INFO_RDBACK(chip), &val, 1);
-		if (rc < 0) {
-			pr_err("Error in reading rdback, rc=%d\n", rc);
-			goto release_mem;
-		}
-
-		if (val & PEEK_MUX1_BIT) {
-			rc = fg_masked_write(chip, BATT_SOC_RST_CTRL0(chip),
-						BCL_RESET_BIT, BCL_RESET_BIT);
-			if (rc < 0) {
-				pr_err("Error in writing RST_CTRL0, rc=%d\n",
-						rc);
-				goto release_mem;
-			}
-
-			rc = fg_dma_mem_req(chip, false);
-			if (rc < 0)
-				pr_err("Error in unlocking memory, rc=%d\n",
-						rc);
-
-			/* Delay of 2ms */
-			usleep_range(2000, 3000);
-			ret = fg_masked_write(chip, BATT_SOC_RST_CTRL0(chip),
-						BCL_RESET_BIT, 0);
-			if (ret < 0)
-				pr_err("Error in writing RST_CTRL0, rc=%d\n",
-						rc);
-			if (!rc && !ret)
-				success = true;
-
-			goto unlock;
-		} else {
-			rc = fg_dma_mem_req(chip, false);
-			if (rc < 0) {
-				pr_err("Error in unlocking memory, rc=%d\n",
-						rc);
-				goto unlock;
-			}
-			success = false;
-			pr_err_ratelimited("PEEK_MUX1 not set retrying...\n");
-			msleep(1000);
-		}
-	}
-
-release_mem:
-	rc = fg_dma_mem_req(chip, false);
-	if (rc < 0)
-		pr_err("Error in unlocking memory, rc=%d\n", rc);
-
-unlock:
-	ret = fg_write(chip, BATT_INFO_PEEK_MUX1(chip), &peek_mux, 1);
-	if (ret < 0) {
-		pr_err("Error in writing peek mux1, rc=%d\n", rc);
-		mutex_unlock(&chip->sram_rw_lock);
-		return ret;
-	}
-
-	mutex_unlock(&chip->sram_rw_lock);
-
-	if (!success)
-		return -EAGAIN;
-	else
-		return rc;
-}
-
 static int fg_psy_set_property(struct power_supply *psy,
 				  enum power_supply_property psp,
 				  const union power_supply_propval *pval)
@@ -3987,16 +3713,6 @@ static int fg_psy_set_property(struct power_supply *psy,
 	int rc = 0;
 
 	switch (psp) {
-/* david.liu@bsp, 20171023 Battery & Charging porting */
-	case POWER_SUPPLY_PROP_CC_TO_CV_POINT:
-		oem_update_cc_cv_setpoint(fg, pval->intval);
-		break;
-	case POWER_SUPPLY_PROP_SET_ALLOW_READ_EXTERN_FG_IIC:
-		oneplus_set_allow_read_iic(fg, pval->intval);
-		break;
-	case POWER_SUPPLY_PROP_UPDATE_LCD_IS_OFF:
-		oneplus_set_lcd_off_status(fg, pval->intval);
-		break;
 	case POWER_SUPPLY_PROP_CONSTANT_CHARGE_VOLTAGE:
 		rc = fg_set_constant_chg_voltage(fg, pval->intval);
 		break;
@@ -4026,7 +3742,6 @@ static int fg_psy_set_property(struct power_supply *psy,
 			return -EINVAL;
 		}
 		break;
-
 	case POWER_SUPPLY_PROP_CHARGE_FULL:
 		if (chip->cl.active) {
 			pr_warn("Capacity learning active!\n");
@@ -4069,14 +3784,6 @@ static int fg_psy_set_property(struct power_supply *psy,
 			return rc;
 		}
 		break;
-
-	case POWER_SUPPLY_PROP_FG_RESET_CLOCK:
-		rc = fg_bcl_reset(fg);
-		if (rc < 0) {
-			pr_err("Error in resetting BCL clock, rc=%d\n", rc);
-			return rc;
-		}
-		break;
 	default:
 		break;
 	}
@@ -4096,8 +3803,6 @@ static int fg_property_is_writeable(struct power_supply *psy,
 	case POWER_SUPPLY_PROP_COOL_TEMP:
 	case POWER_SUPPLY_PROP_WARM_TEMP:
 	case POWER_SUPPLY_PROP_HOT_TEMP:
-/* david.liu@bsp, 20171023 Battery & Charging porting */
-	case POWER_SUPPLY_PROP_SET_ALLOW_READ_EXTERN_FG_IIC:
 		return 1;
 	default:
 		break;
@@ -4186,18 +3891,12 @@ static enum power_supply_property fg_psy_props[] = {
 	POWER_SUPPLY_PROP_CHARGE_COUNTER_SHADOW,
 	POWER_SUPPLY_PROP_TIME_TO_FULL_AVG,
 	POWER_SUPPLY_PROP_TIME_TO_EMPTY_AVG,
+	POWER_SUPPLY_PROP_TIME_TO_FULL_NOW,
 	POWER_SUPPLY_PROP_SOC_REPORTING_READY,
 	POWER_SUPPLY_PROP_DEBUG_BATTERY,
 	POWER_SUPPLY_PROP_CONSTANT_CHARGE_VOLTAGE,
 	POWER_SUPPLY_PROP_CC_STEP,
 	POWER_SUPPLY_PROP_CC_STEP_SEL,
-	POWER_SUPPLY_PROP_REAL_CAPACITY,
-	POWER_SUPPLY_PROP_BATTERY_HEALTH,
-/* david.liu@bsp, 20171023 Battery & Charging porting */
-	POWER_SUPPLY_PROP_SET_ALLOW_READ_EXTERN_FG_IIC,
-	POWER_SUPPLY_PROP_BQ_SOC,
-	POWER_SUPPLY_PROP_REMAINING_CAPACITY,
-	POWER_SUPPLY_PROP_FG_RESET_CLOCK,
 };
 
 static const struct power_supply_desc fg_psy_desc = {
@@ -4467,14 +4166,6 @@ static int fg_hw_init(struct fg_dev *fg)
 		return rc;
 	}
 
-/* david.liu@bsp, 20171023 Battery & Charging porting */
-	rc = fg_masked_write(fg,
-			BATT_INFO_ESR_PULL_DN_CFG(fg), 0xFF, 0);
-	if (rc < 0) {
-		pr_err("Error in writing ESR PULL DN, rc=%d\n", rc);
-		return rc;
-	}
-
 	fg_encode(fg->sp, FG_SRAM_ESR_PULSE_THRESH,
 		chip->dt.esr_pulse_thresh_ma, buf);
 	rc = fg_sram_write(fg, fg->sp[FG_SRAM_ESR_PULSE_THRESH].addr_word,
@@ -4493,34 +4184,12 @@ static int fg_hw_init(struct fg_dev *fg)
 		return rc;
 	}
 
-/* david.liu@bsp, 20171023 Battery & Charging porting */
-	rc = fg_masked_write(fg,
-			BATT_INFO_ESR_PULL_DN_CFG(fg), 0xFF, 0);
-	if (rc < 0) {
-		pr_err("Error in writing ESR PULL DN, rc=%d\n", rc);
-		return rc;
-	}
-
 	if (is_debug_batt_id(fg) || chip->dt.disable_esr_pull_dn) {
 		val = ESR_NO_PULL_DOWN;
 		rc = fg_masked_write(fg, BATT_INFO_ESR_PULL_DN_CFG(fg),
 			ESR_PULL_DOWN_MODE_MASK, val);
 		if (rc < 0) {
 			pr_err("Error in writing esr_pull_down, rc=%d\n", rc);
-			return rc;
-		}
-	}
-
-	if (chip->dt.ki_coeff_hi_chg != -EINVAL) {
-		fg_encode(fg->sp, FG_SRAM_KI_COEFF_HI_CHG,
-			chip->dt.ki_coeff_hi_chg, &val);
-		rc = fg_sram_write(fg,
-				fg->sp[FG_SRAM_KI_COEFF_HI_CHG].addr_word,
-				fg->sp[FG_SRAM_KI_COEFF_HI_CHG].addr_byte,
-				&val, fg->sp[FG_SRAM_KI_COEFF_HI_CHG].len,
-				FG_IMA_DEFAULT);
-		if (rc < 0) {
-			pr_err("Error in writing ki_coeff_hi_chg, rc=%d\n", rc);
 			return rc;
 		}
 	}
@@ -4838,6 +4507,7 @@ static struct fg_irq_info fg_irqs[FG_GEN3_IRQ_MAX] = {
 	[MSOC_DELTA_IRQ] = {
 		.name		= "msoc-delta",
 		.handler	= fg_delta_msoc_irq_handler,
+		.wakeable	= true,
 	},
 	[BSOC_DELTA_IRQ] = {
 		.name		= "bsoc-delta",
@@ -4857,6 +4527,7 @@ static struct fg_irq_info fg_irqs[FG_GEN3_IRQ_MAX] = {
 	[BATT_TEMP_DELTA_IRQ] = {
 		.name		= "batt-temp-delta",
 		.handler	= fg_delta_batt_temp_irq_handler,
+		.wakeable	= true,
 	},
 	[BATT_MISSING_IRQ] = {
 		.name		= "batt-missing",
@@ -4956,24 +4627,8 @@ static int fg_parse_ki_coefficients(struct fg_dev *fg)
 	if (!rc)
 		chip->dt.ki_coeff_full_soc_dischg = temp;
 
-	chip->dt.ki_coeff_hi_chg = -EINVAL;
-	rc = of_property_read_u32(node, "qcom,ki-coeff-hi-chg", &temp);
-	if (!rc)
-		chip->dt.ki_coeff_hi_chg = temp;
-
-	if (!of_find_property(node, "qcom,ki-coeff-soc-dischg", NULL) ||
-		(!of_find_property(node, "qcom,ki-coeff-low-dischg", NULL) &&
-		!of_find_property(node, "qcom,ki-coeff-med-dischg", NULL) &&
-		!of_find_property(node, "qcom,ki-coeff-hi-dischg", NULL)))
-		return 0;
-
 	rc = fg_parse_dt_property_u32_array(node, "qcom,ki-coeff-soc-dischg",
 		chip->dt.ki_coeff_soc, KI_COEFF_SOC_LEVELS);
-	if (rc < 0)
-		return rc;
-
-	rc = fg_parse_dt_property_u32_array(node, "qcom,ki-coeff-low-dischg",
-		chip->dt.ki_coeff_low_dischg, KI_COEFF_SOC_LEVELS);
 	if (rc < 0)
 		return rc;
 
@@ -4994,9 +4649,9 @@ static int fg_parse_ki_coefficients(struct fg_dev *fg)
 			return -EINVAL;
 		}
 
-		if (chip->dt.ki_coeff_low_dischg[i] < 0 ||
-			chip->dt.ki_coeff_low_dischg[i] > KI_COEFF_MAX) {
-			pr_err("Error in ki_coeff_low_dischg values\n");
+		if (chip->dt.ki_coeff_med_dischg[i] < 0 ||
+			chip->dt.ki_coeff_med_dischg[i] > KI_COEFF_MAX) {
+			pr_err("Error in ki_coeff_med_dischg values\n");
 			return -EINVAL;
 		}
 
@@ -5005,41 +4660,10 @@ static int fg_parse_ki_coefficients(struct fg_dev *fg)
 			pr_err("Error in ki_coeff_med_dischg values\n");
 			return -EINVAL;
 		}
-
-		if (chip->dt.ki_coeff_hi_dischg[i] < 0 ||
-			chip->dt.ki_coeff_hi_dischg[i] > KI_COEFF_MAX) {
-			pr_err("Error in ki_coeff_hi_dischg values\n");
-			return -EINVAL;
-		}
 	}
 	chip->ki_coeff_dischg_en = true;
 	return 0;
 }
-
-#ifdef CONFIG_DEBUG_FS
-static void fg_create_debugfs(struct fg_dev *fg)
-{
-	struct dentry *entry;
-
-	fg->dfs_root = debugfs_create_dir("fuel_gauge", NULL);
-	if (IS_ERR_OR_NULL(fg->dfs_root)) {
-		pr_err("Failed to create debugfs directory rc=%ld\n",
-				(long)fg->dfs_root);
-		return;
-	}
-
-	entry = debugfs_create_u32("debug_mask", 0600, fg->dfs_root,
-				&fg_gen3_debug_mask);
-	if (IS_ERR_OR_NULL(entry)) {
-		pr_err("Failed to create debug_mask rc=%ld\n", (long)entry);
-		debugfs_remove_recursive(fg->dfs_root);
-	}
-}
-#else
-static void fg_create_debugfs(struct fg_dev *fg)
-{
-}
-#endif
 
 #define DEFAULT_CUTOFF_VOLT_MV		3200
 #define DEFAULT_EMPTY_VOLT_MV		2850
@@ -5249,11 +4873,6 @@ static int fg_parse_dt(struct fg_gen3_chip *chip)
 		chip->dt.rsense_sel = SRC_SEL_BATFET_SMB;
 	else
 		chip->dt.rsense_sel = (u8)temp & SOURCE_SELECT_MASK;
-
-/* david.liu@bsp, 20171023 Battery & Charging porting */
-	fg->use_external_fg =
-	of_property_read_bool(node, "oem,use_external_fg");
-	pr_info("use_external_fg=%d\n", fg->use_external_fg);
 
 	chip->dt.jeita_thresholds[JEITA_COLD] = DEFAULT_BATT_TEMP_COLD;
 	chip->dt.jeita_thresholds[JEITA_COOL] = DEFAULT_BATT_TEMP_COOL;
@@ -5494,24 +5113,9 @@ static void fg_cleanup(struct fg_gen3_chip *chip)
 {
 	struct fg_dev *fg = &chip->fg;
 
-	power_supply_unreg_notifier(&fg->nb);
-	qpnp_misc_twm_notifier_unregister(&fg->twm_nb);
-	cancel_delayed_work_sync(&chip->ttf_work);
-	cancel_delayed_work_sync(&fg->sram_dump_work);
-	if (chip->dt.use_esr_sw)
-		alarm_cancel(&fg->esr_sw_timer);
-	cancel_work_sync(&fg->esr_sw_work);
-	cancel_delayed_work_sync(&fg->profile_load_work);
-	cancel_work_sync(&fg->status_change_work);
-	cancel_work_sync(&fg->esr_filter_work);
-	cancel_delayed_work_sync(&chip->pl_enable_work);
-/* david.liu@bsp, 20170314 Fix system crash */
-	if (fg->fg_psy)
-		power_supply_unregister(fg->fg_psy);
-
 	fg_unregister_interrupts(fg, chip, FG_GEN3_IRQ_MAX);
 	alarm_try_to_cancel(&fg->esr_filter_alarm);
-	sysfs_remove_groups(&fg->dev->kobj, fg_groups);
+	power_supply_unreg_notifier(&fg->nb);
 	debugfs_remove_recursive(fg->dfs_root);
 	if (fg->awake_votable)
 		destroy_votable(fg->awake_votable);
@@ -5526,33 +5130,6 @@ static void fg_cleanup(struct fg_gen3_chip *chip)
 		iio_channel_release(chip->batt_id_chan);
 
 	dev_set_drvdata(fg->dev, NULL);
-}
-
-/* david.liu@bsp, 20171023 Battery & Charging porting */
-static void oem_update_cc_cv_setpoint(
-				struct fg_dev *fg, int cv_float_point)
-{
-	/* TODO: write CC_CV_SETPOINT_REG */
-}
-
-static void oneplus_set_allow_read_iic(struct fg_dev *fg,
-				bool status)
-{
-	if (fg->use_external_fg && external_fg
-			&& external_fg->set_allow_reading)
-		external_fg->set_allow_reading(status);
-	else
-		pr_info("set allow read extern fg iic fail\n");
-}
-
-static void oneplus_set_lcd_off_status(struct fg_dev *fg,
-				bool status)
-{
-	if (fg->use_external_fg && external_fg
-			&& external_fg->set_lcd_off_status)
-		external_fg->set_lcd_off_status(status);
-	else
-		pr_info("set lcd off status fail\n");
 }
 
 static int fg_gen3_probe(struct platform_device *pdev)
@@ -5666,8 +5243,6 @@ static int fg_gen3_probe(struct platform_device *pdev)
 	alarm_init(&fg->esr_filter_alarm, ALARM_BOOTTIME,
 			fg_esr_filter_alarm_cb);
 
-	fg_create_debugfs(fg);
-
 	rc = fg_memif_init(fg);
 	if (rc < 0) {
 		dev_err(fg->dev, "Error in initializing FG_MEMIF, rc:%d\n",
@@ -5743,13 +5318,10 @@ static int fg_gen3_probe(struct platform_device *pdev)
 	/* Keep BATT_MISSING_IRQ disabled until we require it */
 	vote(fg->batt_miss_irq_en_votable, BATT_MISS_IRQ_VOTER, false, 0);
 
-	fg_debugfs_create(fg);
-
-	rc = sysfs_create_groups(&fg->dev->kobj, fg_groups);
-	if (rc < 0) {
-		pr_err("Failed to create sysfs files rc=%d\n", rc);
-		goto exit;
-	}
+	rc = fg_debugfs_create(fg);
+	if (rc < 0)
+		dev_warn(fg->dev, "Error in creating debugfs entries, rc:%d\n",
+			rc);
 
 	rc = fg_get_battery_voltage(fg, &volt_uv);
 	if (!rc)
@@ -5769,7 +5341,7 @@ static int fg_gen3_probe(struct platform_device *pdev)
 	device_init_wakeup(fg->dev, true);
 	schedule_delayed_work(&fg->profile_load_work, 0);
 
-	pr_info("FG GEN3 driver probed successfully\n");
+	pr_debug("FG GEN3 driver probed successfully\n");
 	return 0;
 exit:
 	fg_cleanup(chip);
@@ -5877,6 +5449,8 @@ static void fg_gen3_shutdown(struct platform_device *pdev)
 		if (rc < 0)
 			pr_err("Error in disabling FG resets rc=%d\n", rc);
 	}
+
+	fg_cleanup(chip);
 }
 
 static const struct of_device_id fg_gen3_match_table[] = {
@@ -5887,6 +5461,7 @@ static const struct of_device_id fg_gen3_match_table[] = {
 static struct platform_driver fg_gen3_driver = {
 	.driver = {
 		.name = FG_GEN3_DEV_NAME,
+		.owner = THIS_MODULE,
 		.of_match_table = fg_gen3_match_table,
 		.pm		= &fg_gen3_pm_ops,
 	},
@@ -5895,7 +5470,18 @@ static struct platform_driver fg_gen3_driver = {
 	.shutdown	= fg_gen3_shutdown,
 };
 
-module_platform_driver(fg_gen3_driver);
+static int __init fg_gen3_init(void)
+{
+	return platform_driver_register(&fg_gen3_driver);
+}
+
+static void __exit fg_gen3_exit(void)
+{
+	return platform_driver_unregister(&fg_gen3_driver);
+}
+
+module_init(fg_gen3_init);
+module_exit(fg_gen3_exit);
 
 MODULE_DESCRIPTION("QPNP Fuel gauge GEN3 driver");
 MODULE_LICENSE("GPL v2");

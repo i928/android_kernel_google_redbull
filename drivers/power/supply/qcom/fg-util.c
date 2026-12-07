@@ -1,6 +1,13 @@
-// SPDX-License-Identifier: GPL-2.0-only
-/*
- * Copyright (c) 2016-2020, The Linux Foundation. All rights reserved.
+/* Copyright (c) 2016-2019, The Linux Foundation. All rights reserved.
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 and
+ * only version 2 as published by the Free Software Foundation.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
  */
 
 #include <linux/of.h>
@@ -378,7 +385,6 @@ bool is_input_present(struct fg_dev *fg)
 	return is_usb_present(fg) || is_dc_present(fg);
 }
 
-/* Yangfb@bsp, 20170109 set Ibat 500mA by default */
 void fg_notify_charger(struct fg_dev *fg)
 {
 	union power_supply_propval prop = {0, };
@@ -390,21 +396,27 @@ void fg_notify_charger(struct fg_dev *fg)
 	if (!fg->profile_available)
 		return;
 
-	prop.intval = fg->bp.fastchg_curr_ma * 1000;
-	rc = power_supply_set_property(fg->batt_psy,
-			POWER_SUPPLY_PROP_CONSTANT_CHARGE_CURRENT_MAX, &prop);
-	if (rc < 0) {
-		pr_err("Error in setting constant_charge_current_max property on batt_psy, rc=%d\n",
-			rc);
-		return;
+	if (fg->bp.float_volt_uv > 0) {
+		prop.intval = fg->bp.float_volt_uv;
+		rc = power_supply_set_property(fg->batt_psy,
+				POWER_SUPPLY_PROP_VOLTAGE_MAX, &prop);
+		if (rc < 0) {
+			pr_err("Error in setting voltage_max property on batt_psy, rc=%d\n",
+				rc);
+			return;
+		}
 	}
 
-	rc = power_supply_set_property(fg->batt_psy,
-			POWER_SUPPLY_PROP_NOTIFY_CHARGER_SET_PARAMETER, &prop);
-	if (rc < 0) {
-		pr_err("Error in setting voltage_max property on batt_psy, rc=%d\n",
-			rc);
-		return;
+	if (fg->bp.fastchg_curr_ma > 0) {
+		prop.intval = fg->bp.fastchg_curr_ma * 1000;
+		rc = power_supply_set_property(fg->batt_psy,
+				POWER_SUPPLY_PROP_CONSTANT_CHARGE_CURRENT_MAX,
+				&prop);
+		if (rc < 0) {
+			pr_err("Error in setting constant_charge_current_max property on batt_psy, rc=%d\n",
+				rc);
+			return;
+		}
 	}
 }
 
@@ -1461,7 +1473,7 @@ static ssize_t fg_sram_dfs_reg_write(struct file *file, const char __user *buf,
 {
 	int bytes_read;
 	int data;
-	u32 pos = 0;
+	int pos = 0;
 	int cnt = 0;
 	u8  *values;
 	char *kbuf;
@@ -1638,7 +1650,6 @@ static const struct file_operations fg_alg_flags_fops = {
 int fg_debugfs_create(struct fg_dev *fg)
 {
 	int rc;
-	struct dentry *file;
 
 	pr_debug("Creating debugfs file-system\n");
 	fg->dfs_root = debugfs_create_dir("fg", NULL);
@@ -1649,13 +1660,6 @@ int fg_debugfs_create(struct fg_dev *fg)
 			pr_err("error creating fg dfs root rc=%ld\n",
 			       (long)fg->dfs_root);
 		return -ENODEV;
-	}
-
-	file = debugfs_create_u32("debug_mask", 0600, fg->dfs_root,
-			fg->debug_mask);
-	if (IS_ERR_OR_NULL(file)) {
-		pr_err("failed to create debug_mask\n");
-		goto err_remove_fs;
 	}
 
 	rc = fg_sram_debugfs_create(fg);
@@ -1702,4 +1706,3 @@ void fg_relax(struct fg_dev *fg, int awake_reason)
 
 	spin_unlock(&fg->awake_lock);
 }
-
