@@ -419,8 +419,19 @@ int drm_mode_rmfb(struct drm_device *dev, u32 fb_id,
 	 * drm_framebuffer_remove may fail with -EINTR on pending signals,
 	 * so run this in a separate stack as there's no way to correctly
 	 * handle this after the fb is already removed from the lookup table.
+	 *
+	 * Pixel 3 (msm-4.14 71fa235f7809): drop the reference without
+	 * detaching the FB from planes/CRTCs (the semantics upstream later
+	 * added as DRM_IOCTL_MODE_CLOSEFB); an FB still scanned out stays
+	 * there until the client's next commit replaces it. Since Android 17
+	 * the SDM composer RMFBs in-use FBs. Detaching them behind its back
+	 * desyncs libsdedrm's plane property cache (next use sends FB_ID
+	 * without CRTC_ID, -EINVAL, dropped frames) and can fail outright on
+	 * a multirect pipe. The file-close path (drm_fb_release) still
+	 * removes FBs from use.
 	 */
-	if (drm_framebuffer_read_refcount(fb) > 1) {
+	if (!IS_ENABLED(CONFIG_BOARD_B1C1) &&
+	    drm_framebuffer_read_refcount(fb) > 1) {
 		struct drm_mode_rmfb_work arg;
 
 		INIT_WORK_ONSTACK(&arg.work, drm_mode_rmfb_work_fn);
