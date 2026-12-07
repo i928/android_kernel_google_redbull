@@ -30,3 +30,6 @@ obj-$(CONFIG_POWER_RESET_ZX) += zx-reboot.o
 obj-$(CONFIG_REBOOT_MODE) += reboot-mode.o
 obj-$(CONFIG_SYSCON_REBOOT_MODE) += syscon-reboot-mode.o
 obj-$(CONFIG_POWER_RESET_SC27XX) += sc27xx-poweroff.o
+
+# Pixel 3 (b1c1), from msm-4.14
+obj-$(CONFIG_DEBUG_REBOOT) += debug-reboot.o

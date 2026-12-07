@@ -40,3 +40,6 @@ obj-y += proximity/
 obj-y += resolver/
 obj-y += temperature/
 obj-y += trigger/
+
+# Pixel 3 (b1c1), from msm-4.14
+obj-y += power/

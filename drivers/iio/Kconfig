@@ -96,4 +96,7 @@ source "drivers/iio/proximity/Kconfig"
 source "drivers/iio/resolver/Kconfig"
 source "drivers/iio/temperature/Kconfig"
 
+
+source "drivers/iio/power/Kconfig"
+
 endif # IIO

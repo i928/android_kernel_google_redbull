@@ -145,3 +145,6 @@ $(obj)/kheaders_data.tar.xz: FORCE
 	$(call cmd,genikh)
 
 clean-files := kheaders_data.tar.xz kheaders.md5
+
+# Pixel 3 (b1c1), from msm-4.14
+obj-$(CONFIG_BLDR_DEBUG_LOG) += kdebuginfo.o

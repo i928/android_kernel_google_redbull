@@ -667,3 +667,47 @@ config OKL4_LINK_SHBUF
 	      transport. This driver presents the link to Linux as a character device
 	      which can be written to or read from to access the shared memory. An ioctl
 	      on the device is used to send a virtual interrupt to the partner cell.
+
+# --- Pixel 3 (b1c1), from msm-4.14 ---
+config CITADEL
+	tristate "Google Citadel"
+	depends on SPI
+	---help---
+	  Say Y here if you have a Citadel security microcontroller from Google Inc.
+	  It will be accessible using a TPM-style transport interface from within
+	  Linux.
+
+	  To compile this driver as a module, choose M here: the
+	  module will be called citadel-spi.
+
+config CS40L2X_HAPTIC
+	tristate "Cirrus Logic CS40L2X haptics support"
+	depends on I2C
+	select REGMAP_I2C
+	help
+	  Say Y to enable support for the CS CS40L2X haptics driver.
+
+	  To compile this driver as a module, choose M here.
+
+config GOOGLE_EASEL
+	tristate "Google Easel/Paintbox Coprocessor Support"
+	help
+	  Say 'y' if platform has the Paintbox IPU on an Easel
+	  coprocessor, aka MonetteHill. This config is used to enable the
+	  communications driver support, but can also be used for future
+	  driver work.
+
+config GOOGLE_EASEL_AP
+	bool "Local system is Application Processor / Android"
+	depends on GOOGLE_EASEL
+	help
+	  Say 'y' if this kernel is for the AP/Android side of the link.  Say
+	  'n' if this kernel is for the Easel/MonetteHill side of the link.
+
+config ACCESS_RAMOOPS
+	tristate "Driver to allow access for decrypting encrypted ramoops"
+	depends on PSTORE_CONSOLE
+	help
+	  Say 'y' if ramoops is encrypted.
+
+source "drivers/misc/mnh/Kconfig"

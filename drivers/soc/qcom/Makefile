@@ -113,3 +113,6 @@ hwkm_qti-y += hwkm.o
 obj-$(CONFIG_MSM_BAM_DMUX) += bam_dmux.o
 obj-y += project_info.o
 obj-$(CONFIG_RF_CABLE_DETECT) += op_rf_cable_monitor.o
+
+# Pixel 3 (b1c1), from msm-4.14
+obj-$(CONFIG_MODEMSMEM)	+= modemsmem/

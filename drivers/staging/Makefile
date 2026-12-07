@@ -52,3 +52,7 @@ obj-$(CONFIG_SOC_MT7621)	+= mt7621-dts/
 obj-$(CONFIG_STAGING_GASKET_FRAMEWORK)	+= gasket/
 obj-$(CONFIG_XIL_AXIS_FIFO)	+= axis-fifo/
 obj-$(CONFIG_QCA_CLD_WLAN)	+= qcacld-3.0/
+
+# Pixel 3 (b1c1), from msm-4.14
+obj-$(CONFIG_S2MPB04)		+= s2mpb04/
+obj-$(CONFIG_GOOGLE_WLAN_MAC)	+= wlan_mac/

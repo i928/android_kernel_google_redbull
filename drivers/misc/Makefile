@@ -78,3 +78,11 @@ obj-$(CONFIG_QTI_XR_SMRTVWR_MISC) += qxr-stdalonevwr.o
 obj-$(CONFIG_FPR_FPC)		+= fpr_FingerprintCard/
 obj-y                           += qrc/
 obj-$(CONFIG_KINECTICS_XR_NORDIC) += kxrctrl/
+
+# Pixel 3 (b1c1), from msm-4.14
+obj-$(CONFIG_CITADEL)		+= citadel-spi.o
+obj-$(CONFIG_CS40L2X_HAPTIC)	+= cs40l2x.o cs40l2x-tables.o
+obj-$(CONFIG_GOOGLE_EASEL)	+= google-easel.o
+google-easel-objs		+= google-easel-comm.o google-easel-comm-dma.o google-easel-comm-hw.o
+obj-$(CONFIG_ACCESS_RAMOOPS)	+= access_ramoops.o
+obj-y				+= mnh/

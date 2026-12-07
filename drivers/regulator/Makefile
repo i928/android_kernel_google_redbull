@@ -147,3 +147,7 @@ obj-$(CONFIG_REGULATOR_RPMH) += rpmh-regulator.o
 obj-$(CONFIG_REGULATOR_STUB) += stub-regulator.o
 
 ccflags-$(CONFIG_REGULATOR_DEBUG) += -DDEBUG
+
+# Pixel 3 (b1c1), from msm-4.14
+obj-$(CONFIG_REGULATOR_MAX77826) += max77826.o
+obj-$(CONFIG_REGULATOR_TPS) += tps-regulator.o

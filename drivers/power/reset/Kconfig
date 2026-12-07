@@ -255,5 +255,14 @@ config POWER_RESET_SC27XX
 	  PMICs includes the SC2720, SC2721, SC2723, SC2730
 	  and SC2731 chips.
 
-endif
 
+# --- Pixel 3 (b1c1), from msm-4.14 ---
+config DEBUG_REBOOT
+	bool "Add support for triggering debug reboot commands"
+	help
+	  Say y here to add support for reboot commands that triggers
+	  intentional watchdog or panics. Note that it is still required
+	  to either set Y to the enable module parameter or choose
+	  CONFIG_DEBUG_REBOOT_DEFAULT_ON to enable this feature.
+
+endif

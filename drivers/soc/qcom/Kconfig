@@ -1012,3 +1012,11 @@ config RF_CABLE_DETECT
 	  If unsure, say N.
 
 source "drivers/soc/qcom/wcnss/Kconfig"
+
+# --- Pixel 3 (b1c1), from msm-4.14 ---
+config MODEMSMEM
+	bool "Modem SMEM driver"
+	default N
+	---help---
+	Enable to pass device information and other data to shared memory for
+	the modem subsystem
