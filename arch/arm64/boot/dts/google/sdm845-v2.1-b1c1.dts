@@ -101,3 +101,25 @@
 		iova-region-start = <0xd900000>;
 	};
 };
+
+/*
+ * vidc_b1c1 (the msm-4.9 driver for the crosshatch Codec2 blobs) reads the
+ * msm-4.14 bus properties: devfreq governors by qcom,bus-governor, and the
+ * venus DDR path mastered by VIDEO_P0.
+ */
+&msm_vidc {
+	bus_cnoc {
+		qcom,bus-governor = "performance";
+	};
+	venus_bus_ddr {
+		qcom,bus-master = <MSM_BUS_MASTER_VIDEO_P0>;
+		qcom,bus-governor = "msm-vidc-ddr";
+	};
+	arm9_bus_ddr {
+		qcom,bus-governor = "performance";
+	};
+	venus_bus_llcc {
+		qcom,bus-governor = "msm-vidc-llcc";
+		qcom,bus-range-kbps = <17000 125700>;
+	};
+};

@@ -64,6 +64,7 @@ menuconfig SPECTRA_CAMERA
       IFE and postprocessing drivers.
 
 source "drivers/media/platform/msm/camera_b1c1/Kconfig"
+source "drivers/media/platform/msm/vidc_b1c1/Kconfig"
 source "drivers/media/platform/msm/cvp/Kconfig"
 source "drivers/media/platform/msm/npu/Kconfig"
 source "drivers/media/platform/msm/synx/Kconfig"

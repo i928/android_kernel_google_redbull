@@ -27,4 +27,8 @@ ifeq ($(CONFIG_ARCH_BENGAL), y)
 LINUXINCLUDE    += -include $(srctree)/techpack/video/config/bengalvidconf.h
 endif
 
+# Pixel 3 (b1c1) uses the msm-4.9 vidc in drivers/media/platform/msm/vidc_b1c1;
+# this tree builds off CONFIG_MSM_VIDC_V4L2 too, so keep it out
+ifneq ($(CONFIG_BOARD_B1C1),y)
 obj-y +=msm/
+endif
