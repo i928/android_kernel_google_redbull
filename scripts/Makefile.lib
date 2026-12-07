@@ -347,8 +347,15 @@ quiet_cmd_lzo = LZO     $@
       cmd_lzo = (cat $(filter-out FORCE,$^) | lzop -9 && $(size_append)) > $@
 
 quiet_cmd_lz4 = LZ4     $@
+ifeq ($(CONFIG_BOARD_B1C1),y)
+# Pixel 3's bootloader takes only LZ4 frame format kernels ("Unsupported"
+# for the legacy -l format), as msm-4.14 built them: lz4c -9, no size trailer
+      cmd_lz4 = (cat $(filter-out FORCE,$^) | lz4c -9) > $@ || \
+		(rm -f $@ ; false)
+else
       cmd_lz4 = (cat $(filter-out FORCE,$^) | lz4c -l -c1 stdin stdout && \
                   $(size_append)) > $@
+endif
 
 # U-Boot mkimage
 # ---------------------------------------------------------------------------
