@@ -5,7 +5,9 @@
 
 #include "sdm845.dtsi"
 #include "sdm845-v2-camera.dtsi"
+#ifndef SDM845_NO_ONEPLUS_SOC
 #include "sdm845_enchilada_soc.dtsi"
+#endif
 
 / {
 	model = "Qualcomm Technologies, Inc. SDM845 V2";

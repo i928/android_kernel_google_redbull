@@ -35,6 +35,7 @@ subdir-y += zte
 else
     ifeq ($(CONFIG_ARCH_SDM845),y)
         subdir-y += qcom
+        subdir-y += google
     else
         subdir-y += vendor
     endif

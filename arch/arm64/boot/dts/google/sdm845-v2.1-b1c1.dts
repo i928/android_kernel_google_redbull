@@ -1,0 +1,73 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * sdm845 v2.1 SoC base for the b1c1 (Pixel 3 / 3 XL) overlays.
+ *
+ * A local copy of the base dtb, so the google dts dir never builds
+ * qcom/sdm845-v2.1.dtb itself (parallel race on its .d file). Leaves out the
+ * OnePlus reserved-memory carve-outs, and adds the labels and nodes the b1c1
+ * overlays use that the msm-4.14 qcom-base sdm845 dtsi had.
+ */
+
+#define SDM845_NO_ONEPLUS_SOC
+#include "../qcom/sdm845-v2.1.dts"
+
+/ {
+	aliases: aliases { };
+	reserved_memory: reserved-memory { };
+};
+
+&soc {
+	qcom_ion: qcom,ion { };
+	msm_dai_tdm_quat_tx: qcom,msm-dai-tdm-quat-tx { };
+
+	/* 2-wire UART on QUPv3 SE3 (gpio43/44), used by Easel. */
+	qupv3_se3_2uart: qcom,qup_uart@88c000 {
+		compatible = "qcom,msm-geni-console", "qcom,msm-geni-uart";
+		reg = <0x88c000 0x4000>;
+		reg-names = "se_phys";
+		clock-names = "se-clk", "m-ahb", "s-ahb";
+		clocks = <&clock_gcc GCC_QUPV3_WRAP0_S3_CLK>,
+			<&clock_gcc GCC_QUPV3_WRAP_0_M_AHB_CLK>,
+			<&clock_gcc GCC_QUPV3_WRAP_0_S_AHB_CLK>;
+		pinctrl-names = "default", "sleep";
+		pinctrl-0 = <&qupv3_se3_2uart_active>;
+		pinctrl-1 = <&qupv3_se3_2uart_sleep>;
+		interrupts = <GIC_SPI 604 0>;
+		qcom,wrapper-core = <&qupv3_0>;
+		status = "disabled";
+	};
+};
+
+&tlmm {
+	qupv3_se3_2uart_pins: qupv3_se3_2uart_pins {
+		qupv3_se3_2uart_active: qupv3_se3_2uart_active {
+			mux {
+				pins = "gpio43", "gpio44";
+				function = "qup3";
+			};
+
+			config {
+				pins = "gpio43", "gpio44";
+				drive-strength = <2>;
+				bias-disable;
+			};
+		};
+
+		qupv3_se3_2uart_sleep: qupv3_se3_2uart_sleep {
+			mux {
+				pins = "gpio43", "gpio44";
+				function = "gpio";
+			};
+
+			config {
+				pins = "gpio43", "gpio44";
+				drive-strength = <2>;
+				bias-disable;
+			};
+		};
+	};
+};
+
+&apps_rsc {
+	rpmh_regulator_ldoa14: rpmh-regulator-ldoa14 { };
+};

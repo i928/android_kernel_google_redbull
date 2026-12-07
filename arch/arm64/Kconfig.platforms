@@ -230,6 +230,14 @@ config ARCH_SDM660
 	  This enables support for the SDM660 chipset. If you do not
 	  wish to build a kernel that runs on this chipset, say 'N' here.
 
+config BOARD_B1C1
+	bool "Google B1C1 (Pixel 3 / 3 XL) Family"
+	depends on ARCH_QCOM
+	select ARCH_SDM845
+	help
+	  Build the Pixel 3 (blueline) and Pixel 3 XL (crosshatch) board
+	  device tree overlays (arch/arm64/boot/dts/google).
+
 config ARCH_SDM845
 	bool "Enable Support for Qualcomm Technologies Inc. SDM845"
 	depends on ARCH_QCOM
