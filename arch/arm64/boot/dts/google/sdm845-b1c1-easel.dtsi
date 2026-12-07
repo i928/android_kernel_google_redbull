@@ -32,6 +32,21 @@
 
 	/* Remove pcie1_wake_default from pin muxing */
 	pinctrl-0 = <&pcie1_clkreq_default &pcie1_perst_default>;
+
+	/*
+	 * msm-4.19: Easel's SMMU attributes come from its DT node (4.14's
+	 * mnh-pcie set S1 bypass with arm_iommu_create_mapping()).
+	 */
+	pcie1_rp: pcie1_rp {
+		reg = <0 0 0 0 0>;
+		#address-cells = <3>;
+		#size-cells = <2>;
+
+		easel_ep: easel_ep {
+			reg = <0 0 0 0 0>;
+			qcom,iommu-dma = "bypass";
+		};
+	};
 };
 
 &tlmm {

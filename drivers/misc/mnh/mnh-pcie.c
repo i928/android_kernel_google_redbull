@@ -14,7 +14,7 @@
  *
  */
 /* #define DEBUG */
-#include <asm/dma-iommu.h>
+#include <linux/iommu.h>
 #include <linux/device.h>
 #include <linux/dma-mapping.h>
 #include <linux/sched.h>
@@ -39,6 +39,8 @@
 #include "mnh-pcie.h"
 #include "hw-mnh-regs.h"
 
+/* clang flags the dead 1ULL << 64 branch of DMA_BIT_MASK(64) here */
+#define DMA_BIT_MASK_64	(~0ULL)
 #define COMBINE_SG 1
 
 #define DEV_MINOR			0
@@ -1042,10 +1044,10 @@ int mnh_sg_build(void *dmadest, size_t size, struct mnh_sg_entry **sg,
 		return -EINVAL;
 	}
 
-	down_read(&current->mm->mmap_sem);
+	mmap_read_lock(current->mm);
 	n_num = get_user_pages((unsigned long) dmadest, p_num,
 			       FOLL_WRITE | FOLL_FORCE, sgl->mypage, NULL);
-	up_read(&current->mm->mmap_sem);
+	mmap_read_unlock(current->mm);
 	if (n_num < 0) {
 		dev_err(&mnh_dev->pdev->dev, "fail to get user_pages\n");
 		goto free_mem;
@@ -1810,50 +1812,23 @@ static int mnh_irq_deinit(struct pci_dev *pdev)
 
 }
 
+/*
+ * msm-4.19: the PCIe endpoint gets its SMMU context from the RC's iommu-map
+ * (default domain); the stage-1 bypass that 4.14 set up here by hand with
+ * arm_iommu_create_mapping() comes from the endpoint DT node
+ * (qcom,iommu-dma = "bypass", see sdm845-b1c1-easel.dtsi).
+ */
 static void setup_smmu(struct pci_dev *pdev)
 {
-	struct dma_iommu_mapping *mapping;
-	int atomic_ctx = 1;
-	int bypass_enable = 1;
-	int ret;
+	struct iommu_domain *domain = iommu_get_domain_for_dev(&pdev->dev);
+	int bypass = 0;
 
-/* Following stolen from msm_11ad.c */
-#define SMMU_BASE	0x10000000 /* Device address range base */
-#define SMMU_SIZE	0x40000000 /* Device address range size */
-
-	mapping = arm_iommu_create_mapping(&platform_bus_type,
-					SMMU_BASE, SMMU_SIZE);
-
-	if (IS_ERR_OR_NULL(mapping)) {
-		ret = PTR_ERR(mapping) ?: -ENODEV;
-		dev_err(&pdev->dev,
-			"Failed to create IOMMU mapping (%d)\n", ret);
+	if (!domain) {
+		dev_warn(&pdev->dev, "no IOMMU domain\n");
 		return;
 	}
-
-	ret = iommu_domain_set_attr(
-		mapping->domain, DOMAIN_ATTR_ATOMIC, &atomic_ctx);
-	if (ret) {
-		dev_err(&pdev->dev,
-			"Set atomic attribute to SMMU failed (%d)\n", ret);
-	}
-
-	ret = iommu_domain_set_attr(mapping->domain,
-				   DOMAIN_ATTR_S1_BYPASS,
-				   &bypass_enable);
-	if (ret) {
-		dev_err(&pdev->dev,
-			"Set bypass attribute to SMMU failed (%d)\n", ret);
-	}
-
-	ret = arm_iommu_attach_device(&pdev->dev, mapping);
-	if (ret) {
-		dev_err(&pdev->dev,
-			"arm_iommu_attach_device failed (%d)\n", ret);
-		return;
-	}
-
-	dev_info(&pdev->dev, "attached to IOMMU\n");
+	iommu_domain_get_attr(domain, DOMAIN_ATTR_S1_BYPASS, &bypass);
+	dev_info(&pdev->dev, "IOMMU domain, S1 bypass %d\n", bypass);
 }
 
 /*
@@ -1886,8 +1861,8 @@ int mnh_pci_init_resume(void)
 	/* set PCI host mastering  */
 	pci_set_master(pdev);
 
-	if (dma_set_mask(&pdev->dev, DMA_BIT_MASK(64)) ||
-		dma_set_coherent_mask(&pdev->dev, DMA_BIT_MASK(64))) {
+	if (dma_set_mask(&pdev->dev, DMA_BIT_MASK_64) ||
+		dma_set_coherent_mask(&pdev->dev, DMA_BIT_MASK_64)) {
 
 		err = dma_set_mask(&pdev->dev, DMA_BIT_MASK(32));
 		if (err)
@@ -1979,8 +1954,8 @@ static int mnh_pci_probe(struct pci_dev *pdev, const struct pci_device_id *ent)
 	}
 
 
-	if (dma_set_mask(&pdev->dev, DMA_BIT_MASK(64)) ||
-		dma_set_coherent_mask(&pdev->dev, DMA_BIT_MASK(64))) {
+	if (dma_set_mask(&pdev->dev, DMA_BIT_MASK_64) ||
+		dma_set_coherent_mask(&pdev->dev, DMA_BIT_MASK_64)) {
 
 		err = dma_set_mask(&pdev->dev, DMA_BIT_MASK(32));
 		if (err)

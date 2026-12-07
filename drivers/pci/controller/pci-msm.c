@@ -1237,6 +1237,28 @@ static u32 msm_pcie_reg_copy(struct msm_pcie_dev_t *pcie_dev,
 	return ret;
 }
 
+int msm_pcie_assert_perst(u32 rc_idx)
+{
+	struct msm_pcie_dev_t *dev = &msm_pcie_dev[rc_idx];
+
+	gpio_set_value(dev->gpio[MSM_PCIE_GPIO_PERST].num,
+			dev->gpio[MSM_PCIE_GPIO_PERST].on);
+
+	return 0;
+}
+EXPORT_SYMBOL(msm_pcie_assert_perst);
+
+int msm_pcie_deassert_perst(u32 rc_idx)
+{
+	struct msm_pcie_dev_t *dev = &msm_pcie_dev[rc_idx];
+
+	gpio_set_value(dev->gpio[MSM_PCIE_GPIO_PERST].num,
+			1 - dev->gpio[MSM_PCIE_GPIO_PERST].on);
+
+	return 0;
+}
+EXPORT_SYMBOL(msm_pcie_deassert_perst);
+
 int msm_pcie_reg_dump(struct pci_dev *pci_dev, u8 *buff, u32 len)
 {
 	struct pci_dev *root_pci_dev;
@@ -7416,7 +7438,11 @@ static int msm_pcie_pm_resume(struct pci_dev *dev,
 				 "RC%d: entry of PCI framework restore state\n",
 				 pcie_dev->rc_idx);
 
-			pci_load_and_free_saved_state(dev,
+			if (options & MSM_PCIE_CONFIG_NO_CFG_FREE)
+				pci_load_saved_state(dev,
+						     pcie_dev->saved_state);
+			else
+				pci_load_and_free_saved_state(dev,
 						      &pcie_dev->saved_state);
 			pci_restore_state(dev);
 

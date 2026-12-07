@@ -13,6 +13,8 @@ enum msm_pcie_config {
 	MSM_PCIE_CONFIG_LINKDOWN = 0x2,
 	MSM_PCIE_CONFIG_NO_RECOVERY = 0x4,
 	MSM_PCIE_CONFIG_NO_L1SS_TO = 0x8,
+	/* Google (msm-4.14 0x8): restore the saved config without freeing it */
+	MSM_PCIE_CONFIG_NO_CFG_FREE = 0x10,
 };
 
 enum msm_pcie_pm_opt {
@@ -247,6 +249,10 @@ int msm_pcie_debug_info(struct pci_dev *dev, u32 option, u32 base,
  */
 int msm_pcie_reg_dump(struct pci_dev *pci_dev, u8 *buff, u32 len);
 
+/* Google (Easel/MNH): drive the endpoint PERST# GPIO directly */
+int msm_pcie_assert_perst(u32 rc_idx);
+int msm_pcie_deassert_perst(u32 rc_idx);
+
 #else /* !CONFIG_PCI_MSM */
 static inline int msm_pcie_pm_control(enum msm_pcie_pm_opt pm_opt, u32 busnr,
 			void *user, void *data, u32 options)
@@ -311,6 +317,16 @@ static inline int msm_pcie_debug_info(struct pci_dev *dev, u32 option, u32 base,
 }
 
 static inline int msm_pcie_reg_dump(struct pci_dev *pci_dev, u8 *buff, u32 len)
+{
+	return -ENODEV;
+}
+
+static inline int msm_pcie_assert_perst(u32 rc_idx)
+{
+	return -ENODEV;
+}
+
+static inline int msm_pcie_deassert_perst(u32 rc_idx)
 {
 	return -ENODEV;
 }
