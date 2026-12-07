@@ -116,3 +116,6 @@ obj-$(CONFIG_RF_CABLE_DETECT) += op_rf_cable_monitor.o
 
 # Pixel 3 (b1c1), from msm-4.14
 obj-$(CONFIG_MODEMSMEM)	+= modemsmem/
+
+# Pixel 3 (b1c1), from msm-4.14
+obj-$(CONFIG_QCOM_AOP_DDR_MESSAGING) += aop_ddr_msgs.o

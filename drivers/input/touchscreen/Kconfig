@@ -1397,4 +1397,7 @@ config TOUCHSCREEN_TBN
 
 source "drivers/input/touchscreen/sec_ts/Kconfig"
 
+
+source "drivers/input/touchscreen/fts_touch/Kconfig"
+
 endif

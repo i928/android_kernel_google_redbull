@@ -86,3 +86,9 @@ obj-$(CONFIG_GOOGLE_EASEL)	+= google-easel.o
 google-easel-objs		+= google-easel-comm.o google-easel-comm-dma.o google-easel-comm-hw.o
 obj-$(CONFIG_ACCESS_RAMOOPS)	+= access_ramoops.o
 obj-y				+= mnh/
+
+# Pixel 3 (b1c1), from msm-4.14
+obj-$(CONFIG_SYSTRACE) += systrace.o
+
+# Pixel 3 (b1c1), from msm-4.14
+obj-$(CONFIG_MFD_IAXXX)		+= adnc/

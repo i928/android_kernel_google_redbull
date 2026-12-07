@@ -123,3 +123,6 @@ obj-$(CONFIG_TOUCHSCREEN_OFFLOAD)	+= touch_offload.o
 obj-$(CONFIG_TOUCHSCREEN_HEATMAP)	+= heatmap.o
 obj-$(CONFIG_TOUCHSCREEN_SEC_TS)	+= sec_ts/
 obj-$(CONFIG_TOUCHSCREEN_TBN)		+= qmi_tbn_v01.o touch_bus_negotiator.o
+
+# Pixel 3 (b1c1), from msm-4.14
+obj-$(CONFIG_TOUCHSCREEN_FTM5)	+= fts_touch/

@@ -1,0 +1,13 @@
+#
+# STMicroelectronics TOUCH driver configuration
+#
+
+config TOUCHSCREEN_FTM5
+	tristate "STMicroelectronics multitouch touchscreen - FingerTipS (FTM5, Google)"
+	depends on SPI
+	select TOUCHSCREEN_HEATMAP
+	help
+	  Say Y here to enable STMicroelectronics (FTM5) touchscreen support.
+	  If unsure, say N.
+	  To compile this driver as a module, choose M here: the module
+	  will be called ftm5.

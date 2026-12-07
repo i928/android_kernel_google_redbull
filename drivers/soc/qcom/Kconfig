@@ -1020,3 +1020,10 @@ config MODEMSMEM
 	---help---
 	Enable to pass device information and other data to shared memory for
 	the modem subsystem
+
+config QCOM_AOP_DDR_MESSAGING
+	bool "Send messages to AOP about the DDR frequency during reboot"
+	help
+	  This driver sends messages to the AOP to adjust the DDR frequency when
+	  the device is rebooting, to ensure that the device is powered off
+	  cleanly.
