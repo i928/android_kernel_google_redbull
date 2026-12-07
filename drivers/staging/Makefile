@@ -51,7 +51,12 @@ obj-$(CONFIG_SOC_MT7621)	+= mt7621-eth/
 obj-$(CONFIG_SOC_MT7621)	+= mt7621-dts/
 obj-$(CONFIG_STAGING_GASKET_FRAMEWORK)	+= gasket/
 obj-$(CONFIG_XIL_AXIS_FIFO)	+= axis-fifo/
+ifeq ($(CONFIG_BOARD_B1C1),y)
+# Pixel 3: the msm-4.9 qcacld-3.0 matched to the WCN3990 HL2.0 firmware
+obj-$(CONFIG_QCA_CLD_WLAN)	+= b1c1-wlan/qcacld-3.0/
+else
 obj-$(CONFIG_QCA_CLD_WLAN)	+= qcacld-3.0/
+endif
 
 # Pixel 3 (b1c1), from msm-4.14
 obj-$(CONFIG_S2MPB04)		+= s2mpb04/
