@@ -1,4 +1,9 @@
 /* SPDX-License-Identifier: GPL-2.0-only WITH Linux-syscall-note */
+/* Pixel 3 (b1c1): the 4.9 camera HAL needs the msm-4.9 layouts of these
+ * structs (camera_b1c1); every other board keeps the header below. */
+#ifdef CONFIG_BOARD_B1C1
+#include <media/b1c1/msm_cam_sensor.h>
+#else
 #ifndef __UAPI_LINUX_MSM_CAM_SENSOR_H
 #define __UAPI_LINUX_MSM_CAM_SENSOR_H
 
@@ -637,3 +642,4 @@ struct sensor_init_cfg_data {
 	_IOWR('V', BASE_VIDIOC_PRIVATE + 16, struct msm_laser_led_cfg_data_t)
 
 #endif
+#endif /* CONFIG_BOARD_B1C1 */

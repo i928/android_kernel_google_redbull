@@ -1,3 +1,8 @@
+/* Pixel 3 (b1c1): the 4.9 camera HAL needs the msm-4.9 layouts of these
+ * structs (camera_b1c1); every other board keeps the header below. */
+#ifdef CONFIG_BOARD_B1C1
+#include <media/b1c1/cam_isp_ife.h>
+#else
 #ifndef __UAPI_CAM_ISP_IFE_H__
 #define __UAPI_CAM_ISP_IFE_H__
 
@@ -42,3 +47,4 @@
 #define CAM_ISP_IFE_IN_RES_MAX                 (CAM_ISP_IFE_IN_RES_BASE + 6)
 
 #endif /* __UAPI_CAM_ISP_IFE_H__ */
+#endif /* CONFIG_BOARD_B1C1 */

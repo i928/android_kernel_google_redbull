@@ -12,4 +12,9 @@ obj-$(CONFIG_MSM_GLOBAL_SYNX) += synx/
 obj-$(CONFIG_TSPP) += broadcast/
 obj-$(CONFIG_DVB_MPQ) += dvb/
 obj-$(CONFIG_MSMB_CAMERA) += camera_v2/
+ifeq ($(CONFIG_BOARD_B1C1),y)
+# Pixel 3: msm-4.9 b1c1 Spectra driver + UAPI (ported via msm-4.14)
+obj-$(CONFIG_SPECTRA_CAMERA) += camera_b1c1/
+else
 obj-$(CONFIG_SPECTRA_CAMERA) += camera_oneplus/
+endif

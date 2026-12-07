@@ -1,3 +1,8 @@
+/* Pixel 3 (b1c1): the 4.9 camera HAL needs the msm-4.9 layouts of these
+ * structs (camera_b1c1); every other board keeps the header below. */
+#ifdef CONFIG_BOARD_B1C1
+#include <media/b1c1/cam_icp.h>
+#else
 #ifndef __UAPI_CAM_ICP_H__
 #define __UAPI_CAM_ICP_H__
 
@@ -202,3 +207,4 @@ struct cam_icp_acquire_dev_info {
 } __attribute__((__packed__));
 
 #endif /* __UAPI_CAM_ICP_H__ */
+#endif /* CONFIG_BOARD_B1C1 */

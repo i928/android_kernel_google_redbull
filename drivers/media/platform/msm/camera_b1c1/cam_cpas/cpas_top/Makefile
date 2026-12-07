@@ -1,0 +1,6 @@
+ccflags-y += -I$(srctree)/drivers/media/platform/msm/camera_b1c1/cam_utils
+ccflags-y += -I$(srctree)/drivers/media/platform/msm/camera_b1c1/cam_core
+ccflags-y += -I$(srctree)/drivers/media/platform/msm/camera_b1c1/cam_cpas/include
+ccflags-y += -I$(srctree)/drivers/media/platform/msm/camera_b1c1/cam_cpas
+
+obj-$(CONFIG_SPECTRA_CAMERA) += cam_cpastop_hw.o
