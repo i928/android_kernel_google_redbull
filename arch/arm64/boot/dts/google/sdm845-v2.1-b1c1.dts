@@ -71,3 +71,33 @@
 &apps_rsc {
 	rpmh_regulator_ldoa14: rpmh-regulator-ldoa14 { };
 };
+
+/*
+ * Pixel 3's ICP (A5) firmware only boots with the msm-4.14 sdm845-v2 ICP
+ * IOVA map: shared 100MB, secheap 0xd800000, qdss 0xd900000, io from
+ * 0xda00000. With the 4.19 map (shared 150MB, secheap/qdss/io above
+ * 0x10000000) it never answers the HFI init handshake.
+ */
+&{/soc/qcom,cam_smmu/msm_cam_smmu_icp} {
+	qcom,iommu-dma-addr-pool = <0xda00000 0xd2500000>;
+};
+
+&icp_iova_mem_map {
+	iova-mem-region-shared {
+		/* Shared region is 100MB long */
+		iova-region-len = <0x6400000>;
+	};
+
+	iova-mem-region-secondary-heap {
+		iova-region-start = <0xd800000>;
+	};
+
+	iova-mem-region-io {
+		iova-region-start = <0xda00000>;
+		iova-region-len = <0xd2500000>;
+	};
+
+	iova-mem-qdss-region {
+		iova-region-start = <0xd900000>;
+	};
+};

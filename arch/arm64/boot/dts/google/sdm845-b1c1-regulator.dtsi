@@ -11,7 +11,8 @@
  * GNU General Public License for more details.
  */
 
-&soc {
+/* 4.19: the rpmh regulators sit under apps_rsc, not directly under soc */
+&apps_rsc {
 	/* Force LDO 19 (touch 3.3v) to stay in HPM. */
 	rpmh-regulator-ldoa19 {
 		qcom,supported-modes = <RPMH_REGULATOR_MODE_HPM>;
