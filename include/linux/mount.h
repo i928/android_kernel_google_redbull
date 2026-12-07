@@ -69,6 +69,9 @@ struct fs_context;
 struct vfsmount {
 	struct dentry *mnt_root;	/* root of the mounted tree */
 	struct super_block *mnt_sb;	/* pointer to superblock */
+#ifdef CONFIG_KSU_SUSFS
+	u64 susfs_mnt_id_backup;
+#endif
 	int mnt_flags;
 	void *data;
 	ANDROID_KABI_RESERVE(1);

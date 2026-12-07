@@ -237,4 +237,8 @@ source "drivers/oneplus/Kconfig"
 
 source "drivers/mfd/adnc/Kconfig"
 
+# drivers/kernelsu/Kconfig, or drivers/Kconfig.nokernelsu when the
+# KernelSU-Next submodule is not checked out (chosen in the top Makefile).
+source "$(KSU_KCONFIG)"
+
 endmenu
