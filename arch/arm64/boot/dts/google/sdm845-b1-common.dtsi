@@ -16,8 +16,9 @@
 #include "sdm845-b1c1-audio.dtsi"
 #include "sdm845-b1-battery.dtsi"
 
-&dsi_sw43408_cmd_display {
-	qcom,dsi-display-active;
+/* used when the bootloader names no panel (msm_drm.dsi_display0) */
+&sde_dsi {
+	qcom,dsi-default-panel = <&dsi_sw43408_dsc_fhd_cmd>;
 };
 
 &p9221 {

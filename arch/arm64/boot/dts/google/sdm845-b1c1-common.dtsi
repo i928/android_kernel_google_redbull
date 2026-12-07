@@ -208,3 +208,12 @@
 		};
 	};
 };
+
+/*
+ * As msm-4.14: load the a630 zap shader into its reserved region. Without it
+ * PIL allocates anywhere (0xf9300000 seen) and on the Pixel 3 TZ the CP never
+ * idles after CP_SET_SECURE_MODE 0 ("Switch to unsecure failed to idle").
+ */
+&pil_gpu {
+	memory-region = <&pil_gpu_mem>;
+};
