@@ -17,6 +17,16 @@ config ION_LEGACY
 	help
 	  Choose this option to enable the legacy ion. If in doubt, say N.
 
+config ION_LEGACY_ABI
+	bool "Legacy (handle based) ION userspace ABI"
+	depends on ION && !ION_LEGACY
+	help
+	  Accept the pre-4.12 ION ioctls (ALLOC returning a handle, FREE,
+	  MAP, SHARE, IMPORT, SYNC, CUSTOM and the msm cache maintenance
+	  requests) next to the dma-buf fd based ABI, for vendor blobs
+	  built against msm-4.9, e.g. on Pixel 3 (B1C1). Unlike ION_LEGACY
+	  (handle == fd), handles are real per-open ids.
+
 config ION_SYSTEM_HEAP
 	bool "Ion system heap"
 	depends on ION

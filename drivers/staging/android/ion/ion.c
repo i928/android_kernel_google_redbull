@@ -1194,6 +1194,10 @@ out:
 
 static const struct file_operations ion_fops = {
 	.owner          = THIS_MODULE,
+#ifdef CONFIG_ION_LEGACY_ABI
+	.open		= ion_legacy_open,
+	.release	= ion_legacy_release,
+#endif
 	.unlocked_ioctl = ion_ioctl,
 #ifdef CONFIG_ION_LEGACY
 	.compat_ioctl	= compat_ion_ioctl,
