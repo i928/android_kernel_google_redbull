@@ -87,6 +87,15 @@
 #define UART_RFR_NOT_READY	(BIT(1))
 #define UART_RFR_READY		(BIT(0))
 
+/*
+ * 4.9 numbered the PM ioctls 0x5441-0x5443; 0x5441 is TIOCGPTPEER since 4.13
+ * and they moved to 0x544D-0x544F. Vendor blobs built for 4.9 (the QTI BT
+ * HAL) still use the old numbers.
+ */
+#define MSM_GENI_LEGACY_TIOCPMGET	0x5441
+#define MSM_GENI_LEGACY_TIOCPMPUT	0x5442
+#define MSM_GENI_LEGACY_TIOCPMACT	0x5443
+
 /* UART M_CMD OP codes */
 #define UART_START_TX		(0x1)
 #define UART_START_BREAK	(0x4)
@@ -631,15 +640,18 @@ static int msm_geni_serial_ioctl(struct uart_port *uport, unsigned int cmd,
 	enum uart_error_code uart_error;
 
 	switch (cmd) {
-	case TIOCPMGET: {
+	case TIOCPMGET:
+	case MSM_GENI_LEGACY_TIOCPMGET: {
 		ret = vote_clock_on(uport);
 		break;
 	}
-	case TIOCPMPUT: {
+	case TIOCPMPUT:
+	case MSM_GENI_LEGACY_TIOCPMPUT: {
 		ret = vote_clock_off(uport);
 		break;
 	}
-	case TIOCPMACT: {
+	case TIOCPMACT:
+	case MSM_GENI_LEGACY_TIOCPMACT: {
 		ret = !pm_runtime_status_suspended(uport->dev);
 		break;
 	}
