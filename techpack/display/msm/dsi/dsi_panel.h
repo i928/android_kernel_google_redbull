@@ -111,6 +111,87 @@ struct dsi_panel_phy_props {
 	enum dsi_panel_rotation rotation;
 };
 
+#ifdef CONFIG_BOARD_B1C1
+/* Pixel 3 (b1c1) Google backlight/HBM/LP support, from msm-4.14 */
+#define BL_RANGE_MAX 10
+#define HBM_RANGE_MAX 4
+#define HBM_SV_MAX_MS 4000
+
+enum hbm_mode_type {
+	HBM_MODE_OFF = 0,
+	HBM_MODE_ON,
+	HBM_MODE_SV,
+	HBM_MODE_MAX,
+};
+
+struct hbm_range {
+	/* Userspace brightness range (inclusive) for this HBM range */
+	u32 user_bri_start;
+	u32 user_bri_end;
+
+	/* Panel brightness range (inclusive) for this HBM range */
+	u32 panel_bri_start;
+	u32 panel_bri_end;
+
+	/* Command to be sent to the panel when entering this HBM range */
+	struct dsi_panel_cmd_set entry_cmd;
+	/* Command to stop brightness dimming while in this HBM range */
+	struct dsi_panel_cmd_set dimming_stop_cmd;
+	/* Number of frames dimming will take. */
+	u32 num_dimming_frames;
+};
+
+struct hbm_data {
+	struct dsi_panel_cmd_set exit_cmd;
+	struct dsi_panel_cmd_set exit_dimming_stop_cmd;
+	u32 exit_num_dimming_frames;
+
+	struct hbm_range ranges[HBM_RANGE_MAX];
+	u32 num_ranges;
+	u32 cur_range;
+
+	bool dimming_active;
+	u32 dimming_frames_total;
+	u32 dimming_frames_left;
+	struct dsi_panel_cmd_set *dimming_stop_cmd;
+
+	struct workqueue_struct *dimming_workq;
+	struct work_struct dimming_work;
+	struct dsi_panel *panel;
+
+	/* IRC register address */
+	u8 irc_addr;
+	u32 irc_bit_offset;
+	u8 *irc_data;
+	struct dsi_panel_cmd_set irc_unlock_cmd;
+	struct dsi_panel_cmd_set irc_lock_cmd;
+};
+
+struct bl_notifier_data {
+	u32 ranges[BL_RANGE_MAX];
+	u32 num_ranges;
+	u32 cur_range;
+};
+
+struct dsi_panel_sn_location {
+	u32 start_byte;
+	u32 sn_length;
+	u8 addr;
+};
+
+struct dsi_panel_vendor_info {
+	struct dsi_panel_sn_location location;
+	bool is_sn;
+	u8 *sn;
+	const char *name;
+	u8 extinfo_loc_length;
+	u32 *extinfo_loc;
+	u8 extinfo_length;
+	u8 extinfo_read;
+	u8 *extinfo;
+};
+#endif
+
 struct dsi_backlight_config {
 	enum dsi_backlight_type type;
 	enum bl_update_flag bl_update;
@@ -134,6 +215,29 @@ struct dsi_backlight_config {
 	/* WLED params */
 	struct led_trigger *wled;
 	struct backlight_device *raw_bd;
+
+#ifdef CONFIG_BOARD_B1C1
+	u32 brightness_default_level;
+	u32 bl_actual;
+	u16 *lut;
+	unsigned int last_state;
+	bool bl_update_pending;
+	bool allow_bl_update;
+	struct mutex state_lock;
+
+	struct bl_notifier_data *bl_notifier;
+	struct hbm_data *hbm;
+
+	struct backlight_device *bl_device;
+	struct regulator *lab_vreg;
+
+	void *priv;
+
+	/* update_bl - send bl_lvl to the panel; 0 on success */
+	int (*update_bl)(struct dsi_backlight_config *bl_cfg, u32 bl_lvl);
+	/* unregister - free any backlight data */
+	void (*unregister)(struct dsi_backlight_config *bl_cfg);
+#endif
 };
 
 struct dsi_reset_seq {
@@ -245,6 +349,21 @@ struct dsi_panel {
 	int panel_test_gpio;
 	int power_mode;
 	enum dsi_panel_physical_type panel_type;
+
+#ifdef CONFIG_BOARD_B1C1
+	struct dsi_panel_vendor_info vendor_info;
+	/* VR mode commands (timing node), not in enum dsi_cmd_set_type */
+	struct dsi_panel_cmd_set vr_cmd;
+	struct dsi_panel_cmd_set novr_cmd;
+	/* the following set of members are guarded by panel_lock */
+	bool vr_mode;
+	bool hbm_pending_irc_on;
+	bool hbm_sv_enabled;
+	/* Work used to handle hbmsv hang */
+	struct delayed_work hanghandler_work;
+	/* panel_info sysfs device (serial number / vendor / extinfo) */
+	struct device *panel_info_dev;
+#endif
 };
 
 static inline bool dsi_panel_ulps_feature_enabled(struct dsi_panel *panel)
@@ -374,5 +493,44 @@ void dsi_panel_calc_dsi_transfer_time(struct dsi_host_common_cfg *config,
 
 int dsi_panel_set_aod_mode(struct dsi_panel *panel, int level);
 int dsi_panel_update_backlight(struct dsi_panel *panel, u32 bl_lvl);
+
+#ifdef CONFIG_BOARD_B1C1
+/* dsi_panel_google.c */
+int dsi_panel_cmd_set_transfer(struct dsi_panel *panel,
+			       struct dsi_panel_cmd_set *cmd);
+int dsi_panel_parse_dt_cmd_set(struct device_node *of_node,
+			       const char *cmd_str, const char *cmd_state_str,
+			       struct dsi_panel_cmd_set *cmd);
+void dsi_panel_free_cmd_set(struct dsi_panel_cmd_set *set);
+int dsi_panel_google_get(struct dsi_panel *panel, struct device_node *of_node);
+void dsi_panel_google_put(struct dsi_panel *panel);
+int dsi_panel_set_vr(struct dsi_panel *panel);
+int dsi_panel_clear_vr(struct dsi_panel *panel);
+int dsi_panel_clear_vr_locked(struct dsi_panel *panel);
+int dsi_panel_update_vr_mode(struct dsi_panel *panel, bool enable);
+bool dsi_panel_get_vr_mode(struct dsi_panel *panel);
+int dsi_panel_update_hbm_locked(struct dsi_panel *panel,
+				enum hbm_mode_type hbm_mode);
+int dsi_panel_update_hbm(struct dsi_panel *panel, enum hbm_mode_type hbm_mode);
+enum hbm_mode_type dsi_panel_get_hbm(struct dsi_panel *panel);
+int dsi_panel_get_sn(struct dsi_panel *panel);
+int dsi_panel_get_vendor_extinfo(struct dsi_panel *panel);
+int dsi_panel_info_dev_create(struct dsi_panel *panel, struct device *parent);
+void dsi_panel_info_dev_destroy(struct dsi_panel *panel);
+
+/* dsi_backlight.c */
+int dsi_backlight_early_dpms(struct dsi_backlight_config *bl, int power_state);
+int dsi_backlight_late_dpms(struct dsi_backlight_config *bl, int power_state);
+int dsi_backlight_get_dpms(struct dsi_backlight_config *bl);
+int dsi_backlight_hbm_dimming_start(struct dsi_backlight_config *bl,
+	u32 num_frames, struct dsi_panel_cmd_set *stop_cmd);
+void dsi_backlight_hbm_dimming_stop(struct dsi_backlight_config *bl);
+int dsi_panel_google_bl_register(struct dsi_panel *panel);
+int dsi_panel_google_bl_unregister(struct dsi_panel *panel);
+int dsi_panel_bl_parse_config(struct device *parent,
+			      struct dsi_backlight_config *bl);
+int dsi_panel_bl_brightness_handoff(struct dsi_panel *panel);
+int dsi_panel_bl_update_irc(struct dsi_backlight_config *bl, bool enable);
+#endif
 
 #endif /* _DSI_PANEL_H_ */

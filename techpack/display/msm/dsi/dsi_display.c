@@ -2957,9 +2957,13 @@ static ssize_t dsi_host_transfer(struct mipi_dsi_host *host,
 				msg->flags & MIPI_DSI_MSG_ASYNC_OVERRIDE)
 			cmd_flags |= DSI_CTRL_CMD_ASYNC_WAIT;
 
+		/* mipi_dsi_dcs_read(): read back, return the byte count (msm-4.14) */
+		if (msg->rx_buf && msg->rx_len)
+			cmd_flags |= DSI_CTRL_CMD_READ;
+
 		rc = dsi_ctrl_cmd_transfer(display->ctrl[ctrl_idx].ctrl, msg,
 				&cmd_flags);
-		if (rc) {
+		if (rc < 0) {
 			DSI_ERR("[%s] cmd transfer failed, rc=%d\n",
 			       display->name, rc);
 			goto error_disable_cmd_engine;
@@ -7620,6 +7624,13 @@ int dsi_display_prepare(struct dsi_display *display)
 			}
 		}
 	}
+#ifdef CONFIG_BOARD_B1C1
+	else if (dsi_panel_bl_brightness_handoff(display->panel)) {
+		/* Keep the screen brightness for continuous splash. */
+		pr_warn("[%s] failed to handoff brightness\n", display->name);
+		/* Ignore error and use default brightness */
+	}
+#endif
 	goto error;
 
 error_ctrl_link_off:
@@ -7908,7 +7919,7 @@ int dsi_display_enable(struct dsi_display *display)
 {
 	int rc = 0;
 	struct dsi_display_mode *mode;
-	struct drm_connector *connector = NULL;
+	struct drm_connector *connector __maybe_unused = NULL;
 
 	if (!display || !display->panel) {
 		DSI_ERR("Invalid params\n");
@@ -8005,11 +8016,14 @@ int dsi_display_enable(struct dsi_display *display)
 		goto error_disable_panel;
 	}
 
+#ifndef CONFIG_BOARD_B1C1
+	/* b1c1: dsi_backlight late_dpms(ON) restores the level */
 	rc = dsi_display_set_backlight(connector, display,
 				       display->panel->bl_config.bl_level);
 	if (rc)
 		pr_warn("[%s]failed to restore previous brightness, rc=%d\n",
 			display->name, rc);
+#endif
 
 	goto error;
 
@@ -8044,6 +8058,16 @@ int dsi_display_post_enable(struct dsi_display *display)
 			DSI_ERR("[%s] panel post-enable failed, rc=%d\n",
 				display->name, rc);
 	}
+
+#ifdef CONFIG_BOARD_B1C1
+	/* shouldn't read sn if post_enable fails */
+	if (!rc && !display->panel->vendor_info.is_sn) {
+		if (dsi_panel_get_sn(display->panel))
+			DSI_ERR("[%s] failed to get SN\n", display->name);
+		if (dsi_panel_get_vendor_extinfo(display->panel))
+			DSI_ERR("[%s] failed to get extinfo\n", display->name);
+	}
+#endif
 
 	/* remove the clk vote for CMD mode panels */
 	if (display->config.panel_mode == DSI_OP_CMD_MODE)

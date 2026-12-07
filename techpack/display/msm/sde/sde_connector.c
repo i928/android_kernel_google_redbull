@@ -127,7 +127,7 @@ static const struct backlight_ops sde_backlight_device_ops = {
 	.get_brightness = sde_backlight_device_get_brightness,
 };
 
-static int sde_backlight_setup(struct sde_connector *c_conn,
+static int __maybe_unused sde_backlight_setup(struct sde_connector *c_conn,
 					struct drm_device *dev)
 {
 	struct backlight_properties props;
@@ -588,6 +588,17 @@ static int _sde_connector_update_bl_scale(struct sde_connector *c_conn)
 	}
 
 	bl_config = &dsi_display->panel->bl_config;
+
+#ifdef CONFIG_BOARD_B1C1
+	/* scale is applied by dsi_backlight.c on the Google backlight device */
+	bl_config->bl_scale = c_conn->bl_scale > MAX_BL_SCALE_LEVEL ?
+			MAX_BL_SCALE_LEVEL : c_conn->bl_scale;
+	bl_config->bl_scale_sv = c_conn->bl_scale_sv > MAX_SV_BL_SCALE_LEVEL ?
+			MAX_SV_BL_SCALE_LEVEL : c_conn->bl_scale_sv;
+	if (bl_config->bl_device)
+		rc = backlight_update_status(bl_config->bl_device);
+	return rc;
+#endif
 
 	if (!c_conn->allow_bl_update) {
 		c_conn->unset_bl_level = bl_config->bl_level;
@@ -1089,6 +1100,16 @@ void sde_connector_helper_bridge_enable(struct drm_connector *connector)
 		sde_encoder_wait_for_event(c_conn->encoder,
 				MSM_ENC_TX_COMPLETE);
 	c_conn->allow_bl_update = true;
+
+#ifdef CONFIG_BOARD_B1C1
+	if (c_conn->connector_type == DRM_MODE_CONNECTOR_DSI) {
+		struct dsi_backlight_config *bl = &display->panel->bl_config;
+
+		bl->allow_bl_update = true;
+		if (bl->bl_device)
+			backlight_update_status(bl->bl_device);
+	}
+#endif
 
 	if (c_conn->bl_device) {
 		c_conn->bl_device->props.power = FB_BLANK_UNBLANK;
@@ -2846,11 +2867,14 @@ struct drm_connector *sde_connector_init(struct drm_device *dev,
 		goto error_cleanup_fence;
 	}
 
+#ifndef CONFIG_BOARD_B1C1
+	/* Pixel 3: dsi_backlight.c registers panel0-backlight (Google HBM/LP) */
 	rc = sde_backlight_setup(c_conn, dev);
 	if (rc) {
 		SDE_ERROR("failed to setup backlight, rc=%d\n", rc);
 		goto error_cleanup_fence;
 	}
+#endif
 
 	/* create properties */
 	msm_property_init(&c_conn->property_info, &c_conn->base.base, dev,

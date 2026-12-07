@@ -831,7 +831,7 @@ static int dsi_panel_pwm_register(struct dsi_panel *panel)
 	return 0;
 }
 
-static int dsi_panel_bl_register(struct dsi_panel *panel)
+static int __maybe_unused dsi_panel_bl_register(struct dsi_panel *panel)
 {
 	int rc = 0;
 	struct dsi_backlight_config *bl = &panel->bl_config;
@@ -867,7 +867,7 @@ static void dsi_panel_pwm_unregister(struct dsi_panel *panel)
 	devm_pwm_put(panel->parent, bl->pwm_bl);
 }
 
-static int dsi_panel_bl_unregister(struct dsi_panel *panel)
+static int __maybe_unused dsi_panel_bl_unregister(struct dsi_panel *panel)
 {
 	int rc = 0;
 	struct dsi_backlight_config *bl = &panel->bl_config;
@@ -3555,6 +3555,11 @@ struct dsi_panel *dsi_panel_get(struct device *parent,
 
 	mutex_init(&panel->panel_lock);
 
+#ifdef CONFIG_BOARD_B1C1
+	/* Google backlight (HBM ranges, binned LP), VR, panel vendor info */
+	dsi_panel_google_get(panel, of_node);
+#endif
+
 	return panel;
 error:
 	kfree(panel);
@@ -3563,6 +3568,9 @@ error:
 
 void dsi_panel_put(struct dsi_panel *panel)
 {
+#ifdef CONFIG_BOARD_B1C1
+	dsi_panel_google_put(panel);
+#endif
 	drm_panel_remove(&panel->drm_panel);
 
 	/* free resources allocated for ESD check */
@@ -3617,7 +3625,13 @@ int dsi_panel_drv_init(struct dsi_panel *panel,
 		goto error_pinctrl_deinit;
 	}
 
+#ifdef CONFIG_BOARD_B1C1
+	rc = dsi_panel_google_bl_register(panel);
+	if (!rc)
+		dsi_panel_info_dev_create(panel, panel->parent);
+#else
 	rc = dsi_panel_bl_register(panel);
+#endif
 	if (rc) {
 		if (rc != -EPROBE_DEFER)
 			DSI_ERR("[%s] failed to register backlight, rc=%d\n",
@@ -3649,7 +3663,11 @@ int dsi_panel_drv_deinit(struct dsi_panel *panel)
 
 	mutex_lock(&panel->panel_lock);
 
+#ifdef CONFIG_BOARD_B1C1
+	rc = dsi_panel_google_bl_unregister(panel);
+#else
 	rc = dsi_panel_bl_unregister(panel);
+#endif
 	if (rc)
 		DSI_ERR("[%s] failed to unregister backlight, rc=%d\n",
 		       panel->name, rc);
@@ -4139,9 +4157,22 @@ int dsi_panel_set_lp1(struct dsi_panel *panel)
 		return -EINVAL;
 	}
 
+#ifdef CONFIG_BOARD_B1C1
+	dsi_backlight_early_dpms(&panel->bl_config, SDE_MODE_DPMS_LP1);
+#endif
+
 	mutex_lock(&panel->panel_lock);
 	if (!panel->panel_initialized)
 		goto exit;
+#ifdef CONFIG_BOARD_B1C1
+	if (panel->vr_mode && dsi_panel_clear_vr_locked(panel))
+		DSI_ERR("[%s] couldn't disable VR mode for LP1 transition\n",
+			panel->name);
+	if (dsi_panel_update_hbm_locked(panel, HBM_MODE_OFF))
+		DSI_ERR("[%s] couldn't disable HBM mode for LP1 transition\n",
+			panel->name);
+	dsi_backlight_hbm_dimming_stop(&panel->bl_config);
+#endif
 
 	/*
 	 * Consider LP1->LP2->LP1.
@@ -4163,6 +4194,11 @@ int dsi_panel_set_lp1(struct dsi_panel *panel)
 
 exit:
 	mutex_unlock(&panel->panel_lock);
+#ifdef CONFIG_BOARD_B1C1
+	if (!rc)
+		rc = dsi_backlight_late_dpms(&panel->bl_config,
+					     SDE_MODE_DPMS_LP1);
+#endif
 	return rc;
 }
 
@@ -4175,9 +4211,22 @@ int dsi_panel_set_lp2(struct dsi_panel *panel)
 		return -EINVAL;
 	}
 
+#ifdef CONFIG_BOARD_B1C1
+	dsi_backlight_early_dpms(&panel->bl_config, SDE_MODE_DPMS_LP2);
+#endif
+
 	mutex_lock(&panel->panel_lock);
 	if (!panel->panel_initialized)
 		goto exit;
+#ifdef CONFIG_BOARD_B1C1
+	if (panel->vr_mode && dsi_panel_clear_vr_locked(panel))
+		DSI_ERR("[%s] couldn't disable VR mode for LP2 transition\n",
+			panel->name);
+	if (dsi_panel_update_hbm_locked(panel, HBM_MODE_OFF))
+		DSI_ERR("[%s] couldn't disable HBM mode for LP2 transition\n",
+			panel->name);
+	dsi_backlight_hbm_dimming_stop(&panel->bl_config);
+#endif
 
 	rc = dsi_panel_tx_cmd_set(panel, DSI_CMD_SET_LP2);
 	if (rc)
@@ -4188,6 +4237,11 @@ int dsi_panel_set_lp2(struct dsi_panel *panel)
 
 exit:
 	mutex_unlock(&panel->panel_lock);
+#ifdef CONFIG_BOARD_B1C1
+	if (!rc)
+		rc = dsi_backlight_late_dpms(&panel->bl_config,
+					     SDE_MODE_DPMS_LP2);
+#endif
 	return rc;
 }
 
@@ -4199,6 +4253,10 @@ int dsi_panel_set_nolp(struct dsi_panel *panel)
 		DSI_ERR("invalid params\n");
 		return -EINVAL;
 	}
+
+#ifdef CONFIG_BOARD_B1C1
+	dsi_backlight_early_dpms(&panel->bl_config, SDE_MODE_DPMS_ON);
+#endif
 
 	mutex_lock(&panel->panel_lock);
 	if (!panel->panel_initialized)
@@ -4221,6 +4279,11 @@ int dsi_panel_set_nolp(struct dsi_panel *panel)
 
 exit:
 	mutex_unlock(&panel->panel_lock);
+#ifdef CONFIG_BOARD_B1C1
+	if (!rc)
+		rc = dsi_backlight_late_dpms(&panel->bl_config,
+					     SDE_MODE_DPMS_ON);
+#endif
 	return rc;
 }
 
@@ -4232,6 +4295,10 @@ int dsi_panel_prepare(struct dsi_panel *panel)
 		DSI_ERR("invalid params\n");
 		return -EINVAL;
 	}
+
+#ifdef CONFIG_BOARD_B1C1
+	dsi_backlight_early_dpms(&panel->bl_config, SDE_MODE_DPMS_ON);
+#endif
 
 	mutex_lock(&panel->panel_lock);
 
@@ -4579,7 +4646,14 @@ int dsi_panel_enable(struct dsi_panel *panel)
 
 	mutex_unlock(&panel->panel_lock);
 
+#ifdef CONFIG_BOARD_B1C1
+	/* no OnePlus HBM/AOD/display-mode command sets on Pixel 3 panels */
+	if (!rc)
+		rc = dsi_backlight_late_dpms(&panel->bl_config,
+					     SDE_MODE_DPMS_ON);
+#else
 	dsi_panel_init_display_modes(panel);
+#endif
 
 	return rc;
 }
@@ -4633,6 +4707,10 @@ int dsi_panel_pre_disable(struct dsi_panel *panel)
 		return -EINVAL;
 	}
 
+#ifdef CONFIG_BOARD_B1C1
+	dsi_backlight_early_dpms(&panel->bl_config, SDE_MODE_DPMS_OFF);
+#endif
+
 	mutex_lock(&panel->panel_lock);
 
 	rc = dsi_panel_tx_cmd_set(panel, DSI_CMD_SET_PRE_OFF);
@@ -4659,6 +4737,16 @@ int dsi_panel_disable(struct dsi_panel *panel)
 	panel->panel_initialized = false;
 
 	mutex_lock(&panel->panel_lock);
+
+#ifdef CONFIG_BOARD_B1C1
+	if (panel->vr_mode && dsi_panel_clear_vr_locked(panel))
+		pr_warn("[%s] couldn't disable VR mode to unprepare display\n",
+			panel->name);
+	if (dsi_panel_update_hbm_locked(panel, HBM_MODE_OFF))
+		pr_warn("[%s] couldn't disable HBM mode to unprepare display\n",
+			panel->name);
+	dsi_backlight_hbm_dimming_stop(&panel->bl_config);
+#endif
 
 	if (panel->aod_mode == 2)
 		rc = dsi_panel_tx_cmd_set(panel, DSI_CMD_SET_AOD_OFF_SAMSUNG);
@@ -4723,6 +4811,15 @@ int dsi_panel_unprepare(struct dsi_panel *panel)
 
 error:
 	mutex_unlock(&panel->panel_lock);
+
+#ifdef CONFIG_BOARD_B1C1
+	if (!rc)
+		rc = dsi_backlight_late_dpms(&panel->bl_config,
+					     SDE_MODE_DPMS_OFF);
+
+	if (panel->bl_config.bl_update == BL_UPDATE_DELAY_UNTIL_FIRST_FRAME)
+		panel->bl_config.allow_bl_update = false;
+#endif
 	return rc;
 }
 
