@@ -910,6 +910,14 @@ static int drm_atomic_plane_set_property(struct drm_plane *plane,
 	} else if (property == plane->alpha_property) {
 		state->alpha = val;
 	} else if (property == plane->rotation_property) {
+		/*
+		 * The msm-4.9 era display HAL (Pixel 3 vendor blobs) only
+		 * sends the reflect bits and uses 0 for "no rotation";
+		 * treat that as rotate-0.
+		 */
+		if (IS_ENABLED(CONFIG_BOARD_B1C1) &&
+		    !(val & DRM_MODE_ROTATE_MASK))
+			val |= DRM_MODE_ROTATE_0;
 		if (!is_power_of_2(val & DRM_MODE_ROTATE_MASK)) {
 			DRM_DEBUG_ATOMIC("[PLANE:%d:%s] bad rotation bitmask: 0x%llx\n",
 					 plane->base.id, plane->name, val);
