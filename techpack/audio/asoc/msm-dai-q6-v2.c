@@ -9659,7 +9659,14 @@ static int msm_dai_q6_tdm_hw_params(struct snd_pcm_substream *substream,
 	 */
 	tdm->nslots_per_frame = tdm_group->nslots_per_frame;
 	tdm->slot_width = tdm_group->slot_width;
-	if (q6core_get_avcs_api_version_per_service(
+	/*
+	 * b1c1: the 4.9 machine driver programs the group mask for every
+	 * port, as 4.9 did; deriving it from the slot offsets made the
+	 * QUAT TX feedback port disagree with the RX group (ADSP_EBADPARAM).
+	 */
+	if (IS_ENABLED(CONFIG_BOARD_B1C1))
+		tdm->slot_mask = tdm_group->slot_mask;
+	else if (q6core_get_avcs_api_version_per_service(
 		APRV2_IDS_SERVICE_ID_ADSP_AFE_V) >= AFE_API_VERSION_V3)
 		tdm->slot_mask = tdm_param_set_slot_mask(
 					slot_mapping_v2->offset,
@@ -9831,8 +9838,13 @@ static int msm_dai_q6_tdm_prepare(struct snd_pcm_substream *substream,
 	group_ref = &tdm_group_ref[group_idx];
 
 	if (!test_bit(STATUS_PORT_STARTED, dai_data->status_mask)) {
-
-		if (msm_dai_q6_get_tdm_clk_ref(group_idx) == 0) {
+		/*
+		 * b1c1: vote the clock per group like 4.9 (the DSP counts
+		 * votes), so QUAT RX still votes after the TX feedback port.
+		 */
+		if ((IS_ENABLED(CONFIG_BOARD_B1C1) ?
+		     atomic_read(group_ref) :
+		     msm_dai_q6_get_tdm_clk_ref(group_idx)) == 0) {
 			/* TX and RX share the same clk. So enable the clk
 			 * per TDM interface. */
 			rc = msm_dai_q6_tdm_set_clk(dai_data,
@@ -9860,7 +9872,14 @@ static int msm_dai_q6_tdm_prepare(struct snd_pcm_substream *substream,
 					dev_err(dai->dev,
 					"%s: fail to enable AFE group 0x%x\n",
 					__func__, group_id);
-					goto rtn;
+					/*
+					 * b1c1: the 4.9-era ADSP rejects the
+					 * QUAT RX group config; start the port
+					 * on its own as a single-port group.
+					 */
+					if (!IS_ENABLED(CONFIG_BOARD_B1C1))
+						goto rtn;
+					rc = 0;
 				}
 			}
 		}
@@ -9872,7 +9891,9 @@ static int msm_dai_q6_tdm_prepare(struct snd_pcm_substream *substream,
 				afe_port_group_enable(group_id,
 					NULL, false, NULL);
 			}
-			if (msm_dai_q6_get_tdm_clk_ref(group_idx) == 0) {
+			if ((IS_ENABLED(CONFIG_BOARD_B1C1) ?
+			     atomic_read(group_ref) :
+			     msm_dai_q6_get_tdm_clk_ref(group_idx)) == 0) {
 				msm_dai_q6_tdm_set_clk(dai_data,
 					dai->id, false);
 			}
@@ -9934,7 +9955,9 @@ static void msm_dai_q6_tdm_shutdown(struct snd_pcm_substream *substream,
 			}
 		}
 
-		if (msm_dai_q6_get_tdm_clk_ref(group_idx) == 0) {
+		if ((IS_ENABLED(CONFIG_BOARD_B1C1) ?
+		     atomic_read(group_ref) :
+		     msm_dai_q6_get_tdm_clk_ref(group_idx)) == 0) {
 			rc = msm_dai_q6_tdm_set_clk(dai_data,
 				dai->id, false);
 			if (rc < 0) {

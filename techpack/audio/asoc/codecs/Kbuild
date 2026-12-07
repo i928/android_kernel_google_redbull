@@ -154,7 +154,12 @@ endif
 	WCD9XXX_OBJS += wcd9xxx-soc-init.o
 	WCD9XXX_OBJS += wcd-dsp-utils.o
 	WCD9XXX_OBJS += wcd-dsp-mgr.o
+ifeq ($(CONFIG_BOARD_B1C1), y)
+	# b1c1 DT uses the 4.9 binding (osr_clk + qcom,node_has_rpm_clock)
+	WCD9XXX_OBJS += audio-ext-clk-up_b1c1.o
+else
 	WCD9XXX_OBJS += audio-ext-clk-up.o
+endif
 endif
 
 ifdef CONFIG_SND_SOC_WCD9335
@@ -202,6 +207,11 @@ endif
 
 ifdef CONFIG_SND_SOC_MSM_HDMI_CODEC_RX
 	HDMICODEC_OBJS += msm_hdmi_codec_rx.o
+endif
+
+ifdef CONFIG_SND_SOC_CS35L36
+	CS35L36_OBJS += cs35l36.o
+	CS35L36_OBJS += cs35l36-tables.o
 endif
 
 ifdef CONFIG_SND_SOC_WCD_IRQ
@@ -265,6 +275,9 @@ endif
 obj-$(CONFIG_WCD9XXX_CODEC_CORE) += wcd_core_dlkm.o
 obj-$(CONFIG_WCD9XXX_CODEC_CORE_V2) += wcd_core_dlkm.o
 wcd_core_dlkm-y := $(CORE_OBJS)
+
+obj-$(CONFIG_SND_SOC_CS35L36) += cs35l36_dlkm.o
+cs35l36_dlkm-y := $(CS35L36_OBJS)
 
 obj-$(CONFIG_SND_SOC_WCD9XXX_V2) += wcd9xxx_dlkm.o
 wcd9xxx_dlkm-y := $(WCD9XXX_OBJS)

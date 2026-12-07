@@ -528,6 +528,10 @@ enum {
 	EXT_EC_REF_SLIM_1_TX,
 	EXT_EC_REF_PRI_TDM_TX,
 	EXT_EC_REF_SEC_TDM_TX,
+#ifdef CONFIG_BOARD_B1C1
+	/* index 9 is "SENARY_MI2S_TX" in ext_ec_ref_rx[] (unhandled) */
+	EXT_EC_REF_QUAT_TDM_RX_0 = 10,
+#endif
 };
 
 #define INVALID_SESSION -1
