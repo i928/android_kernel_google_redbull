@@ -5,6 +5,8 @@
 #include <drm/msm_drm_pp.h>
 #include "sde_hw_color_proc_common_v4.h"
 #include "sde_hw_color_proc_v4.h"
+#include "sde_hw_color_processing_v1_7.h"
+#include "sde_hw_kcal_ctrl.h"
 
 static int sde_write_3d_gamut(struct sde_hw_blk_reg_map *hw,
 		struct drm_msm_3d_gamut *payload, u32 base,
@@ -197,17 +199,35 @@ void sde_setup_dspp_igcv3(struct sde_hw_dspp *ctx, void *cfg)
 	SDE_REG_WRITE(&ctx->hw, IGC_OPMODE_OFF, IGC_EN);
 }
 
+/* PCC coefficients are 1.15 fixed point */
+#define KCAL_PCC_UNITY	0x8000
+
 void sde_setup_dspp_pccv4(struct sde_hw_dspp *ctx, void *cfg)
 {
 	struct sde_hw_cp_cfg *hw_cfg = cfg;
 	struct drm_msm_pcc *pcc_cfg;
 	struct drm_msm_pcc_coeff *coeffs = NULL;
+	struct sde_hw_cp_cfg kcal_cfg;
+	struct drm_msm_pcc kcal_identity;
+	bool kcal_on = sde_hw_kcal_get()->enabled;
 	int i = 0;
 	u32 base = 0;
 
 	if (!ctx || !cfg) {
 		DRM_ERROR("invalid param ctx %pK cfg %pK\n", ctx, cfg);
 		return;
+	}
+
+	if (!hw_cfg->payload && sde_hw_kcal_is_custom()) {
+		/* no userspace matrix: apply KCAL on an identity matrix */
+		memset(&kcal_identity, 0, sizeof(kcal_identity));
+		kcal_identity.r.r = KCAL_PCC_UNITY;
+		kcal_identity.g.g = KCAL_PCC_UNITY;
+		kcal_identity.b.b = KCAL_PCC_UNITY;
+		kcal_cfg = *hw_cfg;
+		kcal_cfg.payload = &kcal_identity;
+		kcal_cfg.len = sizeof(kcal_identity);
+		hw_cfg = &kcal_cfg;
 	}
 
 	if (!hw_cfg->payload) {
@@ -260,9 +280,12 @@ void sde_setup_dspp_pccv4(struct sde_hw_dspp *ctx, void *cfg)
 		}
 
 		SDE_REG_WRITE(&ctx->hw, base + PCC_C_OFF, coeffs->c);
-		SDE_REG_WRITE(&ctx->hw, base + PCC_R_OFF, coeffs->r);
-		SDE_REG_WRITE(&ctx->hw, base + PCC_G_OFF, coeffs->g);
-		SDE_REG_WRITE(&ctx->hw, base + PCC_B_OFF, coeffs->b);
+		SDE_REG_WRITE(&ctx->hw, base + PCC_R_OFF,
+			i == 0 ? sde_hw_kcal_pcc_scale(coeffs->r, 0) : coeffs->r);
+		SDE_REG_WRITE(&ctx->hw, base + PCC_G_OFF,
+			i == 1 ? sde_hw_kcal_pcc_scale(coeffs->g, 1) : coeffs->g);
+		SDE_REG_WRITE(&ctx->hw, base + PCC_B_OFF,
+			i == 2 ? sde_hw_kcal_pcc_scale(coeffs->b, 2) : coeffs->b);
 		SDE_REG_WRITE(&ctx->hw, base + PCC_RG_OFF, coeffs->rg);
 		SDE_REG_WRITE(&ctx->hw, base + PCC_RB_OFF, coeffs->rb);
 		SDE_REG_WRITE(&ctx->hw, base + PCC_GB_OFF, coeffs->gb);
@@ -270,6 +293,16 @@ void sde_setup_dspp_pccv4(struct sde_hw_dspp *ctx, void *cfg)
 	}
 
 	SDE_REG_WRITE(&ctx->hw, ctx->cap->sblk->pcc.base, PCC_EN);
+
+	/* KCAL owns HSIC while enabled; apply it with the PCC update */
+	if (kcal_on) {
+		struct drm_msm_pa_hsic hsic_cfg = sde_hw_kcal_hsic_struct();
+		struct sde_hw_cp_cfg hsic_hw_cfg = *hw_cfg;
+
+		hsic_hw_cfg.payload = &hsic_cfg;
+		hsic_hw_cfg.len = sizeof(hsic_cfg);
+		__sde_setup_dspp_pa_hsic_v17(ctx, &hsic_hw_cfg);
+	}
 }
 
 void sde_setup_dspp_ltm_threshv1(struct sde_hw_dspp *ctx, void *cfg)

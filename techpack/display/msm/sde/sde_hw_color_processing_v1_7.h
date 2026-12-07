@@ -60,6 +60,7 @@ void sde_setup_dspp_pcc_v1_7(struct sde_hw_dspp *ctx, void *cfg);
  * @cfg: Pointer to hsic data
  */
 void sde_setup_dspp_pa_hsic_v17(struct sde_hw_dspp *ctx, void *cfg);
+void __sde_setup_dspp_pa_hsic_v17(struct sde_hw_dspp *ctx, void *cfg);
 
 /**
  * sde_setup_dspp_memcol_skin_v17 - setup DSPP memcol skin in v1.7 hardware

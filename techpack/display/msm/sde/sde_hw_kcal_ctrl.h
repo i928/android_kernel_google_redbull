@@ -63,10 +63,16 @@ struct drm_msm_pa_hsic sde_hw_kcal_hsic_struct(void);
  * @plane: index of pcc color plane.
  */
 void sde_hw_kcal_pcc_adjust(u32 *data, int plane);
+
+u32 sde_hw_kcal_pcc_scale(u32 coeff, int plane);
+
+bool sde_hw_kcal_is_custom(void);
 #else
-static inline struct sde_hw_kcal sde_hw_kcal_get(void)
+static inline struct sde_hw_kcal *sde_hw_kcal_get(void)
 {
-	return (struct sde_hw_kcal) { .enabled = false };
+	static struct sde_hw_kcal kcal_off;
+
+	return &kcal_off;
 }
 
 static inline struct drm_msm_pa_hsic sde_hw_kcal_hsic_struct(void)
@@ -77,5 +83,15 @@ static inline struct drm_msm_pa_hsic sde_hw_kcal_hsic_struct(void)
 static inline void sde_hw_kcal_pcc_adjust(u32 *data, int plane)
 {
 
+}
+
+static inline u32 sde_hw_kcal_pcc_scale(u32 coeff, int plane)
+{
+	return coeff;
+}
+
+static inline bool sde_hw_kcal_is_custom(void)
+{
+	return false;
 }
 #endif

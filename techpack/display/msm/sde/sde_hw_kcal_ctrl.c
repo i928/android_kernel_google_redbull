@@ -67,6 +67,31 @@ void sde_hw_kcal_pcc_adjust(u32 *data, int plane)
 	data[idx] /= 256;
 }
 
+u32 sde_hw_kcal_pcc_scale(u32 coeff, int plane)
+{
+	struct sde_hw_kcal_pcc *pcc = &kcal_lut_data.pcc;
+	u32 palette[3] = { pcc->red, pcc->green, pcc->blue };
+
+	if (!kcal_lut_data.enabled || plane < 0 || plane > 2)
+		return coeff;
+
+	return coeff * palette[plane] / 256;
+}
+
+bool sde_hw_kcal_is_custom(void)
+{
+	struct sde_hw_kcal *k = &kcal_lut_data;
+
+	return k->enabled &&
+		(k->pcc.red != SDE_HW_KCAL_INIT_RED ||
+		 k->pcc.green != SDE_HW_KCAL_INIT_GREEN ||
+		 k->pcc.blue != SDE_HW_KCAL_INIT_BLUE ||
+		 k->hsic.hue != SDE_HW_KCAL_INIT_HUE ||
+		 k->hsic.saturation != SDE_HW_KCAL_INIT_ADJ ||
+		 k->hsic.value != SDE_HW_KCAL_INIT_ADJ ||
+		 k->hsic.contrast != SDE_HW_KCAL_INIT_ADJ);
+}
+
 #define create_one_rw_node(node)					\
 static DEVICE_ATTR(node, 0644, show_##node, store_##node)
 

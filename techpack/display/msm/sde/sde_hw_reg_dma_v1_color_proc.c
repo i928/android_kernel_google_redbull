@@ -1244,6 +1244,9 @@ static void _dspp_pccv4_off(struct sde_hw_dspp *ctx, void *cfg)
 static void __reg_dmav1_setup_dspp_pa_hsicv17(struct sde_hw_dspp *ctx,
 					      void *cfg);
 
+/* PCC coefficients are 1.15 fixed point */
+#define KCAL_PCC_UNITY	0x8000
+
 static inline void
 reg_dmav1_setup_dspp_pa_hsicv17_kcal(struct sde_hw_dspp *ctx,
 				     struct sde_hw_cp_cfg *hw_cfg)
@@ -1269,10 +1272,28 @@ void reg_dmav1_setup_dspp_pccv4(struct sde_hw_dspp *ctx, void *cfg)
 	int rc, i = 0;
 	u32 reg = 0;
 	u32 num_of_mixers, blk = 0;
+	struct sde_hw_cp_cfg kcal_cfg;
+	struct drm_msm_pcc kcal_identity;
 
 	rc = reg_dma_dspp_check(ctx, cfg, PCC);
 	if (rc)
 		return;
+
+	if (!hw_cfg->payload && sde_hw_kcal_is_custom()) {
+		/*
+		 * Userspace dropped its color matrix (e.g. Night Light off):
+		 * keep KCAL on top of an identity matrix instead of
+		 * turning PCC off.
+		 */
+		memset(&kcal_identity, 0, sizeof(kcal_identity));
+		kcal_identity.r.r = KCAL_PCC_UNITY;
+		kcal_identity.g.g = KCAL_PCC_UNITY;
+		kcal_identity.b.b = KCAL_PCC_UNITY;
+		kcal_cfg = *hw_cfg;
+		kcal_cfg.payload = &kcal_identity;
+		kcal_cfg.len = sizeof(kcal_identity);
+		hw_cfg = &kcal_cfg;
+	}
 
 	if (!hw_cfg->payload) {
 		DRM_DEBUG_DRIVER("disable pcc feature\n");

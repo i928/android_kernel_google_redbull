@@ -6,6 +6,7 @@
 #include <drm/msm_drm_pp.h>
 #include "sde_hw_color_processing_v1_7.h"
 #include "sde_hw_ctl.h"
+#include "sde_hw_kcal_ctrl.h"
 
 #define REG_MASK_SHIFT(n, shift) ((REG_MASK(n)) << (shift))
 
@@ -276,6 +277,15 @@ void sde_setup_pipe_pa_cont_v1_7(struct sde_hw_pipe *ctx, void *cfg)
 }
 
 void sde_setup_dspp_pa_hsic_v17(struct sde_hw_dspp *ctx, void *cfg)
+{
+	/* KCAL owns HSIC while enabled (applied from the PCC path) */
+	if (sde_hw_kcal_get()->enabled)
+		return;
+
+	__sde_setup_dspp_pa_hsic_v17(ctx, cfg);
+}
+
+void __sde_setup_dspp_pa_hsic_v17(struct sde_hw_dspp *ctx, void *cfg)
 {
 	struct sde_hw_cp_cfg *hw_cfg = cfg;
 	struct drm_msm_pa_hsic *hsic_cfg;
