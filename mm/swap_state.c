@@ -133,25 +133,33 @@ int __add_to_swap_cache(struct page *page, swp_entry_t entry, void **shadowp)
 		struct radix_tree_node *node;
 
 		set_page_private(page + i, entry.val + i);
-		error = __radix_tree_create(&address_space->i_pages,
-					    idx + i, 0, &node, &slot);
+		/*
+		 * A shadow (value) entry left by reclaim is replaced in place;
+		 * an empty slot takes the radix_tree_insert() path, which uses
+		 * the caller's preloaded nodes.
+		 */
+		item = __radix_tree_lookup(&address_space->i_pages,
+					   idx + i, &node, &slot);
+		if (item) {
+			if (WARN_ON_ONCE(!xa_is_value(item))) {
+				error = -EEXIST;
+				break;
+			}
+			__radix_tree_replace(&address_space->i_pages, node,
+					     slot, page + i, NULL);
+			address_space->nrexceptional--;
+			if (shadowp) {
+				VM_BUG_ON(i);
+				*shadowp = item;
+			}
+			error = 0;
+			continue;
+		}
+
+		error = radix_tree_insert(&address_space->i_pages,
+					  idx + i, page + i);
 		if (unlikely(error))
 			break;
-
-		item = radix_tree_deref_slot_protected(slot,
-				&address_space->i_pages.xa_lock);
-		if (WARN_ON_ONCE(item && !radix_tree_exceptional_entry(item))) {
-			error = -EEXIST;
-			break;
-		}
-
-		__radix_tree_replace(&address_space->i_pages, node, slot,
-				     page + i, NULL, NULL);
-
-		if (shadowp) {
-			VM_BUG_ON(i);
-			*shadowp = item;
-		}
 	}
 	if (likely(!error)) {
 		address_space->nrpages += nr;
@@ -204,7 +212,7 @@ void __delete_from_swap_cache(struct page *page, void *shadow)
 	VM_BUG_ON_PAGE(!PageLocked(page), page);
 	VM_BUG_ON_PAGE(!PageSwapCache(page), page);
 	VM_BUG_ON_PAGE(PageWriteback(page), page);
-	VM_BUG_ON(shadow && !radix_tree_exceptional_entry(shadow));
+	VM_BUG_ON(shadow && !xa_is_value(shadow));
 
 	entry.val = page_private(page);
 	address_space = swap_address_space(entry);
@@ -220,10 +228,12 @@ void __delete_from_swap_cache(struct page *page, void *shadow)
 			continue;
 
 		__radix_tree_replace(&address_space->i_pages,
-				     node, slot, shadow, NULL, NULL);
+				     node, slot, shadow, NULL);
 		set_page_private(page + i, 0);
 	}
 	ClearPageSwapCache(page);
+	if (shadow)
+		address_space->nrexceptional += nr;
 	address_space->nrpages -= nr;
 	__mod_node_page_state(page_pgdat(page), NR_FILE_PAGES, -nr);
 	ADD_CACHE_INFO(del_total, nr);
@@ -326,9 +336,11 @@ void clear_shadow_from_swap_cache(int type, unsigned long begin,
 					 &iter, curr) {
 			item = radix_tree_deref_slot_protected(slot,
 					&address_space->i_pages.xa_lock);
-			if (radix_tree_exceptional_entry(item))
+			if (xa_is_value(item)) {
 				radix_tree_iter_delete(&address_space->i_pages,
 						       &iter, slot);
+				address_space->nrexceptional--;
+			}
 			if (iter.next_index > end)
 				break;
 		}

@@ -3611,13 +3611,13 @@ static void walk_mm(struct lruvec *lruvec, struct mm_struct *mm, struct lru_gen_
 			break;
 
 		/* the caller might be holding the lock for write */
-		if (down_read_trylock(&mm->mmap_sem)) {
+		if (mmap_read_trylock(mm)) {
 			unsigned long start = walk->next_addr;
 			unsigned long end = mm->highest_vm_end;
 
 			err = walk_page_range(start, end, &args);
 
-			up_read(&mm->mmap_sem);
+			mmap_read_unlock(mm);
 
 			if (walk->batched) {
 				spin_lock_irq(&pgdat->lru_lock);
@@ -3888,7 +3888,8 @@ static bool age_lruvec(struct lruvec *lruvec, struct scan_control *sc,
 	if (!mem_cgroup_online(memcg))
 		nr_to_scan++;
 
-	if (nr_to_scan && need_aging && (!mem_cgroup_low(NULL, memcg) || sc->memcg_low_reclaim))
+	if (nr_to_scan && need_aging && (mem_cgroup_protected(NULL, memcg) == MEMCG_PROT_NONE ||
+	     sc->memcg_low_reclaim))
 		try_to_inc_max_seq(lruvec, max_seq, sc, swappiness, false);
 
 	return true;
@@ -4421,7 +4422,7 @@ static int evict_pages(struct lruvec *lruvec, struct scan_control *sc, int swapp
 	spin_unlock_irq(&pgdat->lru_lock);
 
 	mem_cgroup_uncharge_list(&list);
-	free_hot_cold_page_list(&list, true);
+	free_unref_page_list(&list);
 
 	sc->nr_reclaimed += reclaimed;
 
