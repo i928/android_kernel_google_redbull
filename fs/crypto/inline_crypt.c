@@ -105,6 +105,18 @@ int fscrypt_select_encryption_impl(struct fscrypt_info *ci,
 	struct request_queue **devs;
 	int num_devs;
 	int i;
+	/*
+	 * legacy Qualcomm ICE policies (FSCRYPT_MODE_PRIVATE, fstab
+	 * "fileencryption=ice") exist on disk only as data the ICE hardware
+	 * wrote with the raw master key.  Nothing at the filesystem layer or in
+	 * blk-crypto-fallback is known to produce the same ciphertext, so such
+	 * files always use the inline encryption hardware, whatever the mount
+	 * options, and are refused if the hardware cannot take the key: an
+	 * unreadable file is better than reading or writing it with another
+	 * cipher setup. (As msm-4.14 b1c1/sunfish.)
+	 */
+	bool legacy_ice = fscrypt_policy_contents_mode(&ci->ci_policy) ==
+			  FSCRYPT_MODE_PRIVATE;
 
 	/* The file must need contents encryption, not filenames encryption */
 	if (!S_ISREG(inode->i_mode))
@@ -115,8 +127,9 @@ int fscrypt_select_encryption_impl(struct fscrypt_info *ci,
 		return 0;
 
 	/* The filesystem must be mounted with -o inlinecrypt */
-	if (!sb->s_cop->inline_crypt_enabled ||
-	    !sb->s_cop->inline_crypt_enabled(sb))
+	if (!legacy_ice &&
+	    (!sb->s_cop->inline_crypt_enabled ||
+	     !sb->s_cop->inline_crypt_enabled(sb)))
 		return 0;
 
 	/*
@@ -138,7 +151,7 @@ int fscrypt_select_encryption_impl(struct fscrypt_info *ci,
 	 */
 
 	if (IS_ENABLED(CONFIG_BLK_INLINE_ENCRYPTION_FALLBACK) &&
-	    !is_hw_wrapped_key) {
+	    !is_hw_wrapped_key && !legacy_ice) {
 		ci->ci_inlinecrypt = true;
 		return 0;
 	}
@@ -164,6 +177,11 @@ int fscrypt_select_encryption_impl(struct fscrypt_info *ci,
 	ci->ci_inlinecrypt = true;
 out_free_devs:
 	kfree(devs);
+	if (legacy_ice && !ci->ci_inlinecrypt) {
+		fscrypt_warn(inode,
+			     "legacy ICE key (mode 127) but the inline encryption hardware cannot take it");
+		return -EOPNOTSUPP;
+	}
 	return 0;
 }
 
