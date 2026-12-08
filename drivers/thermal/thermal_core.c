@@ -27,6 +27,7 @@
 #include <trace/events/thermal.h>
 
 #include "thermal_core.h"
+#include "../base/base.h"
 #include "thermal_hwmon.h"
 
 MODULE_AUTHOR("Zhang Rui");
@@ -45,6 +46,61 @@ static LIST_HEAD(thermal_governor_list);
 static DEFINE_MUTEX(thermal_list_lock);
 static DEFINE_MUTEX(thermal_governor_lock);
 static DEFINE_MUTEX(poweroff_lock);
+
+/*
+ * Pixel userspace (health HAL, thermal HAL) addresses zones and cooling
+ * devices by type through /sys/devices/virtual/thermal/{tz,cdev}-by-name/
+ * and the same links under /sys/class/thermal (msm-4.14 50ac29fef980,
+ * 1d8bbdde9a70, ee9eb8f94f91).
+ */
+static DEFINE_MUTEX(softlink_lock);
+static struct kobject *tz_softlink_kobj;
+static struct kobject *cdev_softlink_kobj;
+
+static void thermal_create_softlink(struct device *dev, struct kobject **dir,
+				    const char *dirname, const char *name)
+{
+	int ret;
+
+	mutex_lock(&softlink_lock);
+	if (!*dir) {
+		*dir = kobject_create_and_add(dirname, dev->kobj.parent);
+		if (!*dir) {
+			mutex_unlock(&softlink_lock);
+			dev_err(dev, "failed to create %s\n", dirname);
+			return;
+		}
+		ret = sysfs_create_link(&dev->class->p->subsys.kobj, *dir,
+					dirname);
+		if (ret)
+			dev_err(dev, "failed to link %s in class: %d\n",
+				dirname, ret);
+	}
+	ret = sysfs_create_link(*dir, &dev->kobj, name);
+	mutex_unlock(&softlink_lock);
+	if (ret)
+		dev_err(dev, "failed to create %s/%s link: %d\n", dirname,
+			name, ret);
+}
+
+static void thermal_remove_softlink(struct device *dev, struct kobject *dir,
+				    const char *name)
+{
+	struct kernfs_node *kn;
+
+	mutex_lock(&softlink_lock);
+	/* remove only our own link; a later zone may reuse the type */
+	if (dir) {
+		kn = kernfs_find_and_get(dir->sd, name);
+		if (kn) {
+			if (kernfs_type(kn) == KERNFS_LINK &&
+			    kn->symlink.target_kn == dev->kobj.sd)
+				sysfs_remove_link(dir, name);
+			kernfs_put(kn);
+		}
+	}
+	mutex_unlock(&softlink_lock);
+}
 
 static atomic_t in_suspend;
 static bool power_off_triggered;
@@ -1082,6 +1138,9 @@ __thermal_cooling_device_register(struct device_node *np,
 	list_add(&cdev->node, &thermal_cdev_list);
 	mutex_unlock(&thermal_list_lock);
 
+	thermal_create_softlink(&cdev->device, &cdev_softlink_kobj,
+				"cdev-by-name", cdev->type);
+
 	/* Update binding information for 'this' new cdev */
 	bind_cdev(cdev);
 
@@ -1199,6 +1258,7 @@ void thermal_cooling_device_unregister(struct thermal_cooling_device *cdev)
 
 	mutex_unlock(&thermal_list_lock);
 
+	thermal_remove_softlink(&cdev->device, cdev_softlink_kobj, cdev->type);
 	ida_simple_remove(&thermal_cdev_ida, cdev->id);
 	device_del(&cdev->device);
 	thermal_cooling_device_destroy_sysfs(cdev);
@@ -1381,6 +1441,9 @@ thermal_zone_device_register(const char *type, int trips, int mask,
 	if (atomic_cmpxchg(&tz->need_update, 1, 0))
 		thermal_zone_device_update(tz, THERMAL_EVENT_UNSPECIFIED);
 
+	thermal_create_softlink(&tz->device, &tz_softlink_kobj, "tz-by-name",
+				tz->type);
+
 	return tz;
 
 unregister:
@@ -1448,6 +1511,7 @@ void thermal_zone_device_unregister(struct thermal_zone_device *tz)
 	cancel_delayed_work_sync(&tz->poll_queue);
 
 	thermal_remove_hwmon_sysfs(tz);
+	thermal_remove_softlink(&tz->device, tz_softlink_kobj, tz->type);
 	ida_simple_remove(&thermal_tz_ida, tz->id);
 	ida_destroy(&tz->ida);
 	mutex_destroy(&tz->lock);
