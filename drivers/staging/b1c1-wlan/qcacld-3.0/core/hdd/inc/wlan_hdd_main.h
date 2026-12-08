@@ -3003,18 +3003,33 @@ static inline void hdd_dev_setup_destructor(struct net_device *dev)
 	dev->needs_free_netdev = true;
 }
 
+/*
+ * This 4.19 tree carries the 5.2 netlink validation rework: nla_parse()
+ * is NL_VALIDATE_STRICT and rejects attributes without a policy entry
+ * (e.g. QCA_WLAN_VENDOR_ATTR_CONFIG_SCAN_DEFAULT_IES -> -EINVAL, "Set
+ * scan default IEs failed"). qcacld policies are written for the old
+ * liberal parser, so use the _deprecated (liberal) variants.
+ */
 static inline int
 hdd_nla_parse(struct nlattr **tb, int maxtype, const struct nlattr *head,
 	      int len, const struct nla_policy *policy)
 {
+#ifdef NL_VALIDATE_STRICT
+	return nla_parse_deprecated(tb, maxtype, head, len, policy, NULL);
+#else
 	return nla_parse(tb, maxtype, head, len, policy, NULL);
+#endif
 }
 
 static inline int
 hdd_nla_parse_nested(struct nlattr *tb[], int maxtype, const struct nlattr *nla,
 		     const struct nla_policy *policy)
 {
+#ifdef NL_VALIDATE_STRICT
+	return nla_parse_nested_deprecated(tb, maxtype, nla, policy, NULL);
+#else
 	return nla_parse_nested(tb, maxtype, nla, policy, NULL);
+#endif
 }
 #endif /* KERNEL_VERSION(4, 12, 0) */
 #define nla_parse(...) (obsolete, use wlan_cfg80211_nla_parse or hdd_nla_parse)
