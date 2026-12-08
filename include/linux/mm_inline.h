@@ -70,7 +70,7 @@ static __always_inline void del_page_from_lru_list(struct page *page,
 
 		if (memcgdbg_cnt++ < 5) {
 			pr_err("memcgdbg: lru %d zid %d underflow, page memcg %px lruvec %px\n",
-			       lru, page_zonenum(page), page->mem_cgroup, lruvec);
+			       lru, page_zonenum(page), page_memcg(page), lruvec);
 			dump_page(page, "memcgdbg lru underflow");
 			dump_stack();
 		}
