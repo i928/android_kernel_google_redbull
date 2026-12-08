@@ -61,6 +61,21 @@ static __always_inline void add_page_to_lru_list_tail(struct page *page,
 static __always_inline void del_page_from_lru_list(struct page *page,
 				struct lruvec *lruvec, enum lru_list lru)
 {
+#if defined(CONFIG_MEMCG) && defined(CONFIG_PAGE_OWNER)
+	/* TEMP memcgdbg: catch the first per-memcg LRU count underflow */
+	if (!mem_cgroup_disabled() &&
+	    mem_cgroup_get_zone_lru_size(lruvec, lru, page_zonenum(page)) <
+	    hpage_nr_pages(page)) {
+		static int memcgdbg_cnt;
+
+		if (memcgdbg_cnt++ < 5) {
+			pr_err("memcgdbg: lru %d zid %d underflow, page memcg %px lruvec %px\n",
+			       lru, page_zonenum(page), page->mem_cgroup, lruvec);
+			dump_page(page, "memcgdbg lru underflow");
+			dump_stack();
+		}
+	}
+#endif
 	list_del(&page->lru);
 	update_lru_size(lruvec, lru, page_zonenum(page), -hpage_nr_pages(page));
 }

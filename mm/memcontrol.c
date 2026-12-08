@@ -2428,6 +2428,19 @@ static void commit_charge(struct page *page, struct mem_cgroup *memcg,
 
 	VM_BUG_ON_PAGE(page_memcg(page), page);
 
+#ifdef CONFIG_PAGE_OWNER
+	/* TEMP memcgdbg: charging a page already on an LRU without lrucare */
+	if (!lrucare && PageLRU(page)) {
+		static int memcgdbg_cc;
+
+		if (memcgdbg_cc++ < 5) {
+			pr_err("memcgdbg: commit_charge on LRU page w/o lrucare\n");
+			dump_page(page, "memcgdbg commit_charge");
+			dump_stack();
+		}
+	}
+#endif
+
 	/*
 	 * In some cases, SwapCache and FUSE(splice_buf->radixtree), the page
 	 * may already be on some other mem_cgroup's LRU.  Take care of it.
