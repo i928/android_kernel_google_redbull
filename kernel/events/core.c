@@ -4248,10 +4248,18 @@ find_get_context(struct pmu *pmu, struct task_struct *task,
 	int cpu = event->cpu;
 
 	if (!task) {
-		/* Must be root to operate on a CPU event: */
-		err = perf_allow_cpu(&event->attr);
-		if (err)
-			return ERR_PTR(err);
+		/*
+		 * Must be root to operate on a CPU event. Kernel-owned counters
+		 * (perf_event_create_kernel_counter, e.g. the arm-memlat-mon
+		 * devfreq governor) are not opened on behalf of the current task:
+		 * do not run the LSM check against whoever happens to start them
+		 * (vendor_init writing a devfreq governor got -EACCES).
+		 */
+		if (event->owner != TASK_TOMBSTONE) {
+			err = perf_allow_cpu(&event->attr);
+			if (err)
+				return ERR_PTR(err);
+		}
 
 		cpuctx = per_cpu_ptr(pmu->pmu_cpu_context, cpu);
 		ctx = &cpuctx->ctx;
