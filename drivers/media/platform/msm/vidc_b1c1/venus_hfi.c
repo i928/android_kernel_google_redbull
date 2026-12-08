@@ -861,10 +861,21 @@ static int __unvote_buses(struct venus_hfi_device *device)
 	venus_hfi_for_each_bus(device, bus) {
 		unsigned long zero = 0;
 
-		if (!bus->is_prfm_gov_used)
+		if (!bus->is_prfm_gov_used) {
 			rc = devfreq_suspend_device(bus->devfreq);
-		else
+			if (rc)
+				goto err_unknown_device;
+			/*
+			 * 4.19 devfreq clamps the governor's 0 to the lowest
+			 * OPP (bus->range[0]), so the suspend update leaves
+			 * venus-ddr/venus-llcc voted at their minimum in the
+			 * sleep set and the SoC never reaches AOSD/CXSD.
+			 * Drop the vote explicitly.
+			 */
+			rc = msm_bus_scale_update_bw(bus->client, 0, 0);
+		} else {
 			rc = __devfreq_target(bus->dev, &zero, 0);
+		}
 
 		if (rc)
 			goto err_unknown_device;
