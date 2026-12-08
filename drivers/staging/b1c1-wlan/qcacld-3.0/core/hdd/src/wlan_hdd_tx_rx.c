@@ -63,9 +63,51 @@
 #include "wma_api.h"
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 6, 0)
-/* cfg80211_is_gratuitous_arp_unsolicited_na() is gone (as op6's qcacld) */
-static inline bool hdd_is_garp_unsol_na(struct sk_buff *skb)
+#include <linux/if_arp.h>
+#include <linux/ipv6.h>
+#include <linux/icmpv6.h>
+#include <net/ndisc.h>
+/*
+ * cfg80211_is_gratuitous_arp_unsolicited_na() is not in 4.19 cfg80211;
+ * local copy of the msm-4.14 helper so the HS 2.0 proxy-ARP drop works.
+ */
+static bool hdd_is_garp_unsol_na(struct sk_buff *skb)
 {
+	const struct ethhdr *eth = (void *)skb->data;
+	const struct {
+		struct arphdr hdr;
+		u8 ar_sha[ETH_ALEN];
+		u8 ar_sip[4];
+		u8 ar_tha[ETH_ALEN];
+		u8 ar_tip[4];
+	} __packed *arp;
+	const struct ipv6hdr *ipv6;
+	const struct icmp6hdr *icmpv6;
+
+	switch (eth->h_proto) {
+	case cpu_to_be16(ETH_P_ARP):
+		if (!pskb_may_pull(skb, sizeof(*eth) + sizeof(*arp)))
+			return false;
+		arp = (void *)(eth + 1);
+		if ((arp->hdr.ar_op == cpu_to_be16(ARPOP_REPLY) ||
+		     arp->hdr.ar_op == cpu_to_be16(ARPOP_REQUEST)) &&
+		    !memcmp(arp->ar_sip, arp->ar_tip, sizeof(arp->ar_sip)))
+			return true;
+		break;
+	case cpu_to_be16(ETH_P_IPV6):
+		if (!pskb_may_pull(skb, sizeof(*eth) + sizeof(*ipv6) +
+					sizeof(*icmpv6)))
+			return false;
+		ipv6 = (void *)(eth + 1);
+		icmpv6 = (void *)(ipv6 + 1);
+		if (icmpv6->icmp6_type == NDISC_NEIGHBOUR_ADVERTISEMENT &&
+		    !memcmp(&ipv6->saddr, &ipv6->daddr, sizeof(ipv6->saddr)))
+			return true;
+		break;
+	default:
+		break;
+	}
+
 	return false;
 }
 #else
