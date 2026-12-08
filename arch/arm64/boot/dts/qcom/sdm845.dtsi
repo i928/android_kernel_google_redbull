@@ -4208,6 +4208,14 @@
 	clocks = <&clock_gfx GPU_CC_GX_GFX3D_CLK_SRC>;
 	qcom,force-enable-root-clk;
 	parent-supply = <&pm8005_s1_level>;
+	/*
+	 * GX is switched by the GMU, not through this regulator. 4.19 runs
+	 * regulator_late_cleanup() 30 s after boot (4.14: at late_initcall),
+	 * when the GPU is busy: it saw GX on with no consumer and turned it off
+	 * under the GPU ("gpu fault and GX is OFF", frozen white screen).
+	 * Same as kona/lito/lagoon.
+	 */
+	qcom,skip-disable-before-sw-enable;
 	status = "ok";
 };
 
