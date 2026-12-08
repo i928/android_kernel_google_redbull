@@ -3716,8 +3716,15 @@ static ssize_t diagchar_read(struct file *file, char __user *buf, size_t count,
 		pr_err("diag: bad address from user side\n");
 		return -EFAULT;
 	}
-	wait_event_interruptible(driver->wait_q,
-			atomic_read(&driver->data_ready_notif[index]) > 0);
+	/*
+	 * A freezer/signal wakeup with no data used to fall through and
+	 * return 0; libdiag then parses a stale buffer and faults (the
+	 * 32-bit audio HAL died on every aborted s2idle freeze). Restart
+	 * the read instead.
+	 */
+	if (wait_event_interruptible(driver->wait_q,
+			atomic_read(&driver->data_ready_notif[index]) > 0))
+		return -ERESTARTSYS;
 
 	mutex_lock(&driver->diagchar_mutex);
 
