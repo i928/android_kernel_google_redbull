@@ -17,6 +17,10 @@
 #include <linux/delay.h>
 #include <linux/input/qpnp-power-on.h>
 #include <linux/of_address.h>
+#include <linux/kdebug.h>
+#include <linux/kallsyms.h>
+#include <linux/notifier.h>
+#include <linux/sched.h>
 
 #include <asm/cacheflush.h>
 #include <asm/system_misc.h>
@@ -73,6 +77,49 @@ static void *emergency_dload_mode_addr;
 static bool scm_dload_supported;
 
 static bool force_warm_reboot;
+/* Pixel (msm-4.14) reboot behaviour */
+static bool force_warm_reboot_on_thermal;
+static bool force_warm_reboot_on_ab_update;
+
+static bool warm_reset;
+module_param(warm_reset, bool, 0644);
+MODULE_PARM_DESC(warm_reset, "Set 1 to override default cold-reset");
+
+#define MAX_SZ_DIAG_ERR_MSG		100
+
+struct reboot_params {
+	u8 msg[0];
+};
+
+static struct reboot_params *reboot_params;
+static size_t rst_msg_size;
+static struct die_args *tombstone;
+
+static inline void set_restart_msg(const char *msg)
+{
+	if (!reboot_params || rst_msg_size == 0)
+		return;
+
+	pr_info("%s: set restart msg = `%s'\r\n", __func__, msg ?: "<null>");
+	memset_io(reboot_params->msg, 0, rst_msg_size);
+	memcpy_toio(reboot_params->msg, msg,
+			min(strlen(msg), rst_msg_size - 1));
+}
+
+static int die_notify(struct notifier_block *self,
+		      unsigned long val, void *data)
+{
+	static struct die_args args;
+
+	memcpy(&args, data, sizeof(args));
+	tombstone = &args;
+	pr_debug("saving oops: %pK\n", (void *) tombstone);
+	return NOTIFY_DONE;
+}
+
+static struct notifier_block die_nb = {
+	.notifier_call = die_notify,
+};
 
 /* interface for exporting attributes */
 struct reset_attribute {
@@ -135,6 +182,34 @@ static struct kobj_type reset_ktype = {
 static int panic_prep_restart(struct notifier_block *this,
 			      unsigned long event, void *ptr)
 {
+	char kernel_panic_msg[MAX_SZ_DIAG_ERR_MSG] = "Kernel Panic";
+
+	if (rst_msg_size <= 0)
+		goto out;
+
+	if (tombstone) { /* tamper the panic message for Oops */
+		char pc_symn[KSYM_SYMBOL_LEN] = "<unknown>";
+		char lr_symn[KSYM_SYMBOL_LEN] = "<unknown>";
+
+#if defined(CONFIG_ARM)
+		sprint_symbol(pc_symn, tombstone->regs->ARM_pc);
+		sprint_symbol(lr_symn, tombstone->regs->ARM_lr);
+#elif defined(CONFIG_ARM64)
+		sprint_symbol(pc_symn, tombstone->regs->pc);
+		sprint_symbol(lr_symn, tombstone->regs->regs[30]);
+#endif
+
+		scnprintf(kernel_panic_msg, rst_msg_size - 1,
+				"KP: %s PC:%s LR:%s",
+				current->comm, pc_symn, lr_symn);
+	} else {
+		scnprintf(kernel_panic_msg, rst_msg_size - 1,
+				"KP: %s", (char *)ptr);
+	}
+
+	set_restart_msg(kernel_panic_msg);
+
+out:
 	in_panic = 1;
 	return NOTIFY_DONE;
 }
@@ -466,7 +541,13 @@ static void halt_spmi_pmic_arbiter(void)
 
 static void msm_restart_prepare(const char *cmd)
 {
-	bool need_warm_reset = false;
+	bool need_warm_reset = warm_reset;
+
+#ifdef PON_PIXEL_RESTART_REASONS
+	/* configure reset reason back to 0 before reset */
+	qpnp_pon_set_restart_reason(PON_RESTART_REASON_UNKNOWN);
+#endif
+
 	/* Write download mode flags if we're panic'ing
 	 * Write download mode flags if restart_mode says so
 	 * Kill download mode if master-kill switch is set
@@ -481,10 +562,20 @@ static void msm_restart_prepare(const char *cmd)
 			((cmd != NULL && cmd[0] != '\0') &&
 			!strcmp(cmd, "edl")))
 			need_warm_reset = true;
-	} else {
-		need_warm_reset = (get_dload_mode() ||
-				(cmd != NULL && cmd[0] != '\0'));
+	} else if (get_dload_mode() || (cmd != NULL && cmd[0] != '\0')) {
+		need_warm_reset = true;
 	}
+
+#ifdef PON_PIXEL_RESTART_REASONS
+	if (!in_panic && cmd != NULL) {
+		if (!strcmp(cmd, "shutdown,thermal") &&
+		    force_warm_reboot_on_thermal)
+			need_warm_reset = true;
+		else if (!strcmp(cmd, "reboot-ab-update") &&
+			 force_warm_reboot_on_ab_update)
+			need_warm_reset = true;
+	}
+#endif
 
 	if (force_warm_reboot)
 		pr_info("Forcing a warm reset of the system\n");
@@ -499,10 +590,15 @@ static void msm_restart_prepare(const char *cmd)
 		qpnp_pon_system_pwr_off(PON_POWER_OFF_HARD_RESET);
 
 	if (in_panic) {
+#ifdef PON_PIXEL_RESTART_REASONS
+		/* Pixel: let the bootloader see (and log) the panic */
+		qpnp_pon_set_restart_reason(PON_RESTART_REASON_PANIC);
+#else
 		// Reboot to recovery
 		qpnp_pon_set_restart_reason(
 			PON_RESTART_REASON_RECOVERY);
 		__raw_writel(0x77665502, restart_reason);
+#endif
 		goto finish_set_restart_reason;
 	}
 
@@ -531,6 +627,12 @@ static void msm_restart_prepare(const char *cmd)
 			qpnp_pon_set_restart_reason(
 				PON_RESTART_REASON_KEYS_CLEAR);
 			__raw_writel(0x7766550a, restart_reason);
+#ifdef PON_PIXEL_RESTART_REASONS
+		} else if (!strcmp(cmd, "shutdown,thermal")) {
+			qpnp_pon_set_restart_reason(
+				PON_RESTART_REASON_SHUTDOWN_THERMAL);
+			__raw_writel(0x7766550b, restart_reason);
+#endif
 		} else if (!strncmp(cmd, "oem-", 4)) {
 			unsigned long code;
 			int ret;
@@ -615,6 +717,39 @@ static void do_msm_poweroff(void)
 	pr_err("Powering off has failed\n");
 }
 
+static int restart_handler_init(void)
+{
+	struct device_node *np;
+	struct resource res;
+	u32 rst_info_size = 0;
+
+	np = of_find_compatible_node(NULL, NULL, "msm-imem-rst_info");
+	if (!np)
+		return -ENOENT;
+
+	reboot_params = of_iomap(np, 0);
+	if (!reboot_params) {
+		pr_err("unable to map imem rst info offset\n");
+		return -ENOMEM;
+	}
+
+	of_address_to_resource(np, 0, &res);
+	rst_info_size = resource_size(&res);
+	if (rst_info_size == 0) {
+		pr_err("%s: Failed to find info_size.\n", __func__);
+		iounmap(reboot_params);
+		reboot_params = NULL;
+		return -EINVAL;
+	}
+
+	rst_msg_size = (size_t) rst_info_size -
+		       offsetof(struct reboot_params, msg);
+	rst_msg_size = min(rst_msg_size, (size_t)MAX_SZ_DIAG_ERR_MSG);
+
+	set_restart_msg("Unknown");
+	return 0;
+}
+
 static int msm_restart_probe(struct platform_device *pdev)
 {
 	struct device *dev = &pdev->dev;
@@ -662,6 +797,14 @@ static int msm_restart_probe(struct platform_device *pdev)
 
 	force_warm_reboot = of_property_read_bool(dev->of_node,
 						"qcom,force-warm-reboot");
+	force_warm_reboot_on_thermal = of_property_read_bool(dev->of_node,
+				"qcom,force-warm-reboot-on-thermal-shutdown");
+	force_warm_reboot_on_ab_update = of_property_read_bool(dev->of_node,
+				"qcom,force-warm-reboot-on-reboot-ab-update");
+
+	/* Pixel: imem rst_info message for the bootloader (sunfish/coral) */
+	restart_handler_init();
+	register_die_notifier(&die_nb);
 
 	return 0;
 

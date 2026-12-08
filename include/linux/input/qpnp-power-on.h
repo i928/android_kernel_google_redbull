@@ -85,6 +85,29 @@ struct qpnp_pon {
 	bool			log_kpd_event;
 };
 
+#ifdef CONFIG_BOARD_B1C1
+/*
+ * Pixel bootloader values (msm-4.14): the bootloader decodes these from
+ * SOFT_RB_SPARE, so they must not take the OnePlus numbering below.
+ */
+enum pon_restart_reason {
+	PON_RESTART_REASON_UNKNOWN		= 0x00,
+	PON_RESTART_REASON_RECOVERY		= 0x01,
+	PON_RESTART_REASON_BOOTLOADER		= 0x02,
+	PON_RESTART_REASON_RTC			= 0x03,
+	PON_RESTART_REASON_DMVERITY_CORRUPTED	= 0x04,
+	PON_RESTART_REASON_DMVERITY_ENFORCE	= 0x05,
+	PON_RESTART_REASON_KEYS_CLEAR		= 0x06,
+	PON_RESTART_REASON_PANIC		= 0x07,
+	PON_RESTART_REASON_WDT			= 0x08,
+	PON_RESTART_REASON_REBOOT_LONGKEY	= 0x09,
+	PON_RESTART_REASON_USERSPACE_FASTBOOT	= 0x0A,
+	PON_RESTART_REASON_REBOOT_PMICOFF	= 0x0B,
+	PON_RESTART_REASON_RESCUE		= 0x0C,
+	PON_RESTART_REASON_SHUTDOWN_THERMAL	= 0x0D,
+};
+#define PON_PIXEL_RESTART_REASONS
+#else
 enum pon_restart_reason {
 	PON_RESTART_REASON_UNKNOWN		= 0x00,
 	PON_RESTART_REASON_RECOVERY		= 0x01,
@@ -104,6 +127,7 @@ enum pon_restart_reason {
 	PON_RESTART_REASON_MODEM		= 0x17,
 	PON_RESTART_REASON_PANIC		= 0x18,
 };
+#endif
 
 /* Define OEM reboot mode magic*/
 #define AGING_MODE		0x77665510
