@@ -22,6 +22,7 @@
 #include <linux/seq_file.h>
 #include <linux/suspend.h>
 #include <linux/slab.h>
+#include <linux/vmalloc.h>
 #include <linux/syscore_ops.h>
 #include <linux/miscdevice.h>
 
