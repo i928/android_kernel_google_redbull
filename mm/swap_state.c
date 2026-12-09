@@ -334,6 +334,8 @@ void clear_shadow_from_swap_cache(int type, unsigned long begin,
 		xa_lock_irq(&address_space->i_pages);
 		radix_tree_for_each_slot(slot, &address_space->i_pages,
 					 &iter, curr) {
+			if (iter.index > end)
+				break;
 			item = radix_tree_deref_slot_protected(slot,
 					&address_space->i_pages.xa_lock);
 			if (xa_is_value(item)) {
@@ -341,8 +343,6 @@ void clear_shadow_from_swap_cache(int type, unsigned long begin,
 						       &iter, slot);
 				address_space->nrexceptional--;
 			}
-			if (iter.next_index > end)
-				break;
 		}
 		xa_unlock_irq(&address_space->i_pages);
 
@@ -459,7 +459,7 @@ struct page *__read_swap_cache_async(swp_entry_t entry, gfp_t gfp_mask,
 	struct page *found_page, *new_page = NULL;
 	struct address_space *swapper_space = swap_address_space(entry);
 	int err;
-	void *shadow;
+	void *shadow = NULL;
 
 	*new_page_allocated = false;
 
