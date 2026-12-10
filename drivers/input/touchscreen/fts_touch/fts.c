@@ -6145,6 +6145,25 @@ static int parse_dt(struct device *dev, struct fts_hw_platform_data *bdata)
 	bdata->sensor_inverted_y = 0;
 	if (of_property_read_bool(np, "st,sensor_inverted_y"))
 		bdata->sensor_inverted_y = 1;
+
+	/*
+	 * msm-4.14 floral DT: per-panel "st,sensor_inverted" (indexed like
+	 * st,panel_map). That driver always mirrored x; inverted also
+	 * mirrored y.
+	 */
+	if (!of_property_read_bool(np, "st,sensor_inverted_x") &&
+	    !of_property_read_bool(np, "st,sensor_inverted_y") &&
+	    of_find_property(np, "st,sensor_inverted", NULL)) {
+		u32 inverted = 0;
+
+		of_property_read_u32_index(np, "st,sensor_inverted",
+					   bdata->initial_panel_index,
+					   &inverted);
+		bdata->sensor_inverted_x = 1;
+		bdata->sensor_inverted_y = (inverted != 0);
+		pr_info("Sensor inverted x = %u (legacy)\n",
+			bdata->sensor_inverted_x);
+	}
 	pr_info("Sensor inverted y = %u\n", bdata->sensor_inverted_y);
 
 	bdata->offload_id = 0;

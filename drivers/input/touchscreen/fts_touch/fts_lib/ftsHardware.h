@@ -23,7 +23,10 @@
 #define FTS_HARDWARE_H
 
 /* DIGITAL CHIP INFO */
+/* ALIX: redbull FST (0x3648); floral (Pixel 4) is FTM5 0x3639 */
+#if !IS_ENABLED(CONFIG_BOARD_FLORAL)
 #define ALIX
+#endif
 
 #ifdef ALIX
 #define DCHIP_ID_0			0x36	/* /< LSB chip ID for FTM5 */
@@ -47,9 +50,11 @@
 						 * a single i2c write on mem,
 						 * max allowed value is 2kB */
 
+#ifdef ALIX
 #define READ_FILTERED_RAW	/* /< To understand
 				* which type of RAW data to read
 				* OCTA panel needs to read Filtered RAW */
+#endif
 
 /* PROTOCOL INFO */
 #define SPI_INETERFACE

@@ -10,6 +10,7 @@
 #include <linux/of_gpio.h>
 #include <linux/pwm.h>
 #include <video/mipi_display.h>
+#include <video/display_timing.h>
 
 #include "dsi_panel.h"
 #include "dsi_ctrl_hw.h"
@@ -3433,6 +3434,66 @@ static int dsi_panel_parse_oem_config(struct dsi_panel *panel,
 	return 0;
 }
 
+/*
+ * drm_panel .get_timings (from msm-4.14): touch drivers (ST FTM5 on floral)
+ * size their input axes from the panel they are bound to via st,panel_map.
+ */
+static int dsi_drm_panel_get_timings(struct drm_panel *panel,
+				     unsigned int num_timings,
+				     struct display_timing *timings)
+{
+	struct dsi_panel *p = container_of(panel, struct dsi_panel, drm_panel);
+	unsigned int i;
+	int rc = 0;
+
+	if (p->num_timing_nodes < num_timings)
+		num_timings = p->num_timing_nodes;
+
+	if (timings)
+		for (i = 0; i < num_timings; i++) {
+			struct display_timing *t = &timings[i];
+			struct dsi_display_mode m = {0};
+
+			rc = dsi_panel_get_mode(p, i, &m, -1);
+			if (rc)
+				break;
+
+			t->pixelclock.typ = m.pixel_clk_khz;
+			t->hactive.typ = m.timing.h_active;
+			t->hfront_porch.typ = m.timing.h_front_porch;
+			t->hback_porch.typ = m.timing.h_back_porch;
+			t->hsync_len.typ = m.timing.h_sync_width;
+			t->vactive.typ = m.timing.v_active;
+			t->vfront_porch.typ = m.timing.v_front_porch;
+			t->vback_porch.typ = m.timing.v_back_porch;
+			t->vsync_len.typ = m.timing.v_sync_width;
+			t->flags = (m.timing.h_sync_polarity ?
+				   DISPLAY_FLAGS_HSYNC_HIGH :
+				   DISPLAY_FLAGS_HSYNC_LOW) |
+				   (m.timing.v_sync_polarity ?
+				   DISPLAY_FLAGS_VSYNC_HIGH :
+				   DISPLAY_FLAGS_VSYNC_LOW);
+
+			t->pixelclock.min = t->pixelclock.max = t->pixelclock.typ;
+			t->hactive.min = t->hactive.max = t->hactive.typ;
+			t->hfront_porch.min = t->hfront_porch.max = t->hfront_porch.typ;
+			t->hback_porch.min = t->hback_porch.max = t->hback_porch.typ;
+			t->hsync_len.min = t->hsync_len.max = t->hsync_len.typ;
+			t->vactive.min = t->vactive.max = t->vactive.typ;
+			t->vfront_porch.min = t->vfront_porch.max = t->vfront_porch.typ;
+			t->vback_porch.min = t->vback_porch.max = t->vback_porch.typ;
+			t->vsync_len.min = t->vsync_len.max = t->vsync_len.typ;
+
+			dsi_panel_put_mode(&m);
+		}
+
+	return rc ?: p->num_timing_nodes;
+}
+
+static const struct drm_panel_funcs dsi_drm_panel_funcs = {
+	.get_timings = dsi_drm_panel_get_timings,
+};
+
 struct dsi_panel *dsi_panel_get(struct device *parent,
 				struct device_node *of_node,
 				struct device_node *parser_node,
@@ -3547,6 +3608,7 @@ struct dsi_panel *dsi_panel_get(struct device *parent,
 	panel->power_mode = SDE_MODE_DPMS_OFF;
 	drm_panel_init(&panel->drm_panel);
 	panel->drm_panel.dev = &panel->mipi_device.dev;
+	panel->drm_panel.funcs = &dsi_drm_panel_funcs;
 	panel->mipi_device.dev.of_node = of_node;
 
 	rc = drm_panel_add(&panel->drm_panel);
