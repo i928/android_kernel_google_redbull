@@ -23,7 +23,7 @@ config DRM_MSM
 config DRM_MSM_KCAL_CTRL
 	bool "Enable kernel-level color calibration control"
 	# techpack/display builds msm_drm itself; CONFIG_DRM_MSM stays unset
-	depends on DRM && ARCH_SDM845
+	depends on DRM && (ARCH_SDM845 || ARCH_SM8150)
 	default n
 	help
 	  Choose this option for kernel-level color calibration control.

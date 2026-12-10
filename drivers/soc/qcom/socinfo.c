@@ -210,6 +210,18 @@ struct socinfo_v0_15 {
 	uint32_t nmodem_supported;
 };
 
+/*
+ * Google floral (Pixel 4) bootloaders extend socinfo v0.15 with the
+ * Google hardware platform IDs (msm-4.14 socinfo); they sit where
+ * upstream v0.16 later put feature_code/pcode.
+ */
+struct socinfo_v0_15_google {
+	struct socinfo_v0_15 v0_15;
+	uint32_t g_hw_platform;
+	uint32_t g_platform_version;
+	uint32_t g_hw_platform_subtype;
+};
+
 struct socinfo_v0_16 {
 	struct socinfo_v0_15 v0_15;
 	__le32  feature_code;
@@ -234,6 +246,7 @@ static union {
 	struct socinfo_v0_13 v0_13;
 	struct socinfo_v0_14 v0_14;
 	struct socinfo_v0_15 v0_15;
+	struct socinfo_v0_15_google v0_15_google;
 	struct socinfo_v0_16 v0_16;
 } *socinfo;
 
@@ -705,6 +718,33 @@ static uint32_t socinfo_get_nmodem_supported(void)
 			socinfo->v0_15.nmodem_supported : 0)
 		: 0;
 }
+
+uint32_t socinfo_get_g_platform_type(void)
+{
+	return socinfo ?
+		(socinfo_format >= SOCINFO_VERSION(0, 15) ?
+			socinfo->v0_15_google.g_hw_platform : 0)
+		: 0;
+}
+EXPORT_SYMBOL(socinfo_get_g_platform_type);
+
+uint32_t socinfo_get_g_platform_version(void)
+{
+	return socinfo ?
+		(socinfo_format >= SOCINFO_VERSION(0, 15) ?
+			socinfo->v0_15_google.g_platform_version : 0)
+		: 0;
+}
+EXPORT_SYMBOL(socinfo_get_g_platform_version);
+
+uint32_t socinfo_get_g_platform_subtype(void)
+{
+	return socinfo ?
+		(socinfo_format >= SOCINFO_VERSION(0, 15) ?
+			socinfo->v0_15_google.g_hw_platform_subtype : 0)
+		: 0;
+}
+EXPORT_SYMBOL(socinfo_get_g_platform_subtype);
 
 static uint32_t socinfo_get_feature_code_id(void)
 {
