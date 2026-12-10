@@ -37,8 +37,14 @@ else
         subdir-y += qcom
         subdir-y += google
     else ifeq ($(CONFIG_ARCH_SM8150),y)
-        subdir-y += qcom
-        subdir-$(CONFIG_BOARD_FLORAL) += google
+        # floral builds only its own base + overlays (google/, which
+        # includes ../qcom/sm8150 sources); qcom/ would add the sdm845
+        # and OnePlus 6 dtbs/dtbos to the boot and dtbo images.
+        ifeq ($(CONFIG_BOARD_FLORAL),y)
+            subdir-y += google
+        else
+            subdir-y += qcom
+        endif
     else
         subdir-y += vendor
     endif
