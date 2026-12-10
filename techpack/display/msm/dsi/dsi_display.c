@@ -7624,7 +7624,7 @@ int dsi_display_prepare(struct dsi_display *display)
 			}
 		}
 	}
-#ifdef CONFIG_BOARD_B1C1
+#ifdef CONFIG_PIXEL_DSI_PANEL
 	else if (dsi_panel_bl_brightness_handoff(display->panel)) {
 		/* Keep the screen brightness for continuous splash. */
 		pr_warn("[%s] failed to handoff brightness\n", display->name);
@@ -8016,7 +8016,7 @@ int dsi_display_enable(struct dsi_display *display)
 		goto error_disable_panel;
 	}
 
-#ifndef CONFIG_BOARD_B1C1
+#ifndef CONFIG_PIXEL_DSI_PANEL
 	/* b1c1: dsi_backlight late_dpms(ON) restores the level */
 	rc = dsi_display_set_backlight(connector, display,
 				       display->panel->bl_config.bl_level);
@@ -8059,7 +8059,7 @@ int dsi_display_post_enable(struct dsi_display *display)
 				display->name, rc);
 	}
 
-#ifdef CONFIG_BOARD_B1C1
+#ifdef CONFIG_PIXEL_DSI_PANEL
 	/* shouldn't read sn if post_enable fails */
 	if (!rc && !display->panel->vendor_info.is_sn) {
 		if (dsi_panel_get_sn(display->panel))

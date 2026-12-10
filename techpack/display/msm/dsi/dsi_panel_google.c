@@ -6,7 +6,7 @@
  * DT command sets outside the per-mode cmd_sets table (HBM, binned LP,
  * VR), VR and HBM state, panel serial number / vendor / extinfo and the
  * panel_info sysfs device. The op6 dsi_panel.c calls in through the
- * CONFIG_BOARD_B1C1 hooks.
+ * CONFIG_PIXEL_DSI_PANEL hooks.
  */
 
 #define pr_fmt(fmt)	"%s:%d: " fmt, __func__, __LINE__

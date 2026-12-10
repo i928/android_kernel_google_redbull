@@ -3555,7 +3555,7 @@ struct dsi_panel *dsi_panel_get(struct device *parent,
 
 	mutex_init(&panel->panel_lock);
 
-#ifdef CONFIG_BOARD_B1C1
+#ifdef CONFIG_PIXEL_DSI_PANEL
 	/* Google backlight (HBM ranges, binned LP), VR, panel vendor info */
 	dsi_panel_google_get(panel, of_node);
 #endif
@@ -3568,7 +3568,7 @@ error:
 
 void dsi_panel_put(struct dsi_panel *panel)
 {
-#ifdef CONFIG_BOARD_B1C1
+#ifdef CONFIG_PIXEL_DSI_PANEL
 	dsi_panel_google_put(panel);
 #endif
 	drm_panel_remove(&panel->drm_panel);
@@ -3625,7 +3625,7 @@ int dsi_panel_drv_init(struct dsi_panel *panel,
 		goto error_pinctrl_deinit;
 	}
 
-#ifdef CONFIG_BOARD_B1C1
+#ifdef CONFIG_PIXEL_DSI_PANEL
 	rc = dsi_panel_google_bl_register(panel);
 	if (!rc)
 		dsi_panel_info_dev_create(panel, panel->parent);
@@ -3663,7 +3663,7 @@ int dsi_panel_drv_deinit(struct dsi_panel *panel)
 
 	mutex_lock(&panel->panel_lock);
 
-#ifdef CONFIG_BOARD_B1C1
+#ifdef CONFIG_PIXEL_DSI_PANEL
 	rc = dsi_panel_google_bl_unregister(panel);
 #else
 	rc = dsi_panel_bl_unregister(panel);
@@ -4157,14 +4157,14 @@ int dsi_panel_set_lp1(struct dsi_panel *panel)
 		return -EINVAL;
 	}
 
-#ifdef CONFIG_BOARD_B1C1
+#ifdef CONFIG_PIXEL_DSI_PANEL
 	dsi_backlight_early_dpms(&panel->bl_config, SDE_MODE_DPMS_LP1);
 #endif
 
 	mutex_lock(&panel->panel_lock);
 	if (!panel->panel_initialized)
 		goto exit;
-#ifdef CONFIG_BOARD_B1C1
+#ifdef CONFIG_PIXEL_DSI_PANEL
 	if (panel->vr_mode && dsi_panel_clear_vr_locked(panel))
 		DSI_ERR("[%s] couldn't disable VR mode for LP1 transition\n",
 			panel->name);
@@ -4194,7 +4194,7 @@ int dsi_panel_set_lp1(struct dsi_panel *panel)
 
 exit:
 	mutex_unlock(&panel->panel_lock);
-#ifdef CONFIG_BOARD_B1C1
+#ifdef CONFIG_PIXEL_DSI_PANEL
 	if (!rc)
 		rc = dsi_backlight_late_dpms(&panel->bl_config,
 					     SDE_MODE_DPMS_LP1);
@@ -4211,14 +4211,14 @@ int dsi_panel_set_lp2(struct dsi_panel *panel)
 		return -EINVAL;
 	}
 
-#ifdef CONFIG_BOARD_B1C1
+#ifdef CONFIG_PIXEL_DSI_PANEL
 	dsi_backlight_early_dpms(&panel->bl_config, SDE_MODE_DPMS_LP2);
 #endif
 
 	mutex_lock(&panel->panel_lock);
 	if (!panel->panel_initialized)
 		goto exit;
-#ifdef CONFIG_BOARD_B1C1
+#ifdef CONFIG_PIXEL_DSI_PANEL
 	if (panel->vr_mode && dsi_panel_clear_vr_locked(panel))
 		DSI_ERR("[%s] couldn't disable VR mode for LP2 transition\n",
 			panel->name);
@@ -4237,7 +4237,7 @@ int dsi_panel_set_lp2(struct dsi_panel *panel)
 
 exit:
 	mutex_unlock(&panel->panel_lock);
-#ifdef CONFIG_BOARD_B1C1
+#ifdef CONFIG_PIXEL_DSI_PANEL
 	if (!rc)
 		rc = dsi_backlight_late_dpms(&panel->bl_config,
 					     SDE_MODE_DPMS_LP2);
@@ -4254,7 +4254,7 @@ int dsi_panel_set_nolp(struct dsi_panel *panel)
 		return -EINVAL;
 	}
 
-#ifdef CONFIG_BOARD_B1C1
+#ifdef CONFIG_PIXEL_DSI_PANEL
 	dsi_backlight_early_dpms(&panel->bl_config, SDE_MODE_DPMS_ON);
 #endif
 
@@ -4279,7 +4279,7 @@ int dsi_panel_set_nolp(struct dsi_panel *panel)
 
 exit:
 	mutex_unlock(&panel->panel_lock);
-#ifdef CONFIG_BOARD_B1C1
+#ifdef CONFIG_PIXEL_DSI_PANEL
 	if (!rc)
 		rc = dsi_backlight_late_dpms(&panel->bl_config,
 					     SDE_MODE_DPMS_ON);
@@ -4296,7 +4296,7 @@ int dsi_panel_prepare(struct dsi_panel *panel)
 		return -EINVAL;
 	}
 
-#ifdef CONFIG_BOARD_B1C1
+#ifdef CONFIG_PIXEL_DSI_PANEL
 	dsi_backlight_early_dpms(&panel->bl_config, SDE_MODE_DPMS_ON);
 #endif
 
@@ -4646,7 +4646,7 @@ int dsi_panel_enable(struct dsi_panel *panel)
 
 	mutex_unlock(&panel->panel_lock);
 
-#ifdef CONFIG_BOARD_B1C1
+#ifdef CONFIG_PIXEL_DSI_PANEL
 	/* no OnePlus HBM/AOD/display-mode command sets on Pixel 3 panels */
 	if (!rc)
 		rc = dsi_backlight_late_dpms(&panel->bl_config,
@@ -4707,7 +4707,7 @@ int dsi_panel_pre_disable(struct dsi_panel *panel)
 		return -EINVAL;
 	}
 
-#ifdef CONFIG_BOARD_B1C1
+#ifdef CONFIG_PIXEL_DSI_PANEL
 	dsi_backlight_early_dpms(&panel->bl_config, SDE_MODE_DPMS_OFF);
 #endif
 
@@ -4738,7 +4738,7 @@ int dsi_panel_disable(struct dsi_panel *panel)
 
 	mutex_lock(&panel->panel_lock);
 
-#ifdef CONFIG_BOARD_B1C1
+#ifdef CONFIG_PIXEL_DSI_PANEL
 	if (panel->vr_mode && dsi_panel_clear_vr_locked(panel))
 		pr_warn("[%s] couldn't disable VR mode to unprepare display\n",
 			panel->name);
@@ -4812,7 +4812,7 @@ int dsi_panel_unprepare(struct dsi_panel *panel)
 error:
 	mutex_unlock(&panel->panel_lock);
 
-#ifdef CONFIG_BOARD_B1C1
+#ifdef CONFIG_PIXEL_DSI_PANEL
 	if (!rc)
 		rc = dsi_backlight_late_dpms(&panel->bl_config,
 					     SDE_MODE_DPMS_OFF);

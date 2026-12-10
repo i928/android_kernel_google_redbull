@@ -81,7 +81,7 @@ msm_drm-$(CONFIG_DRM_SDE_RSC) += sde_rsc.o \
 
 msm_drm-$(CONFIG_DRM_MSM_KCAL_CTRL) += sde/sde_hw_kcal_ctrl.o
 
-msm_drm-$(CONFIG_BOARD_B1C1) += dsi/dsi_backlight.o \
+msm_drm-$(CONFIG_PIXEL_DSI_PANEL) += dsi/dsi_backlight.o \
 	dsi/dsi_panel_google.o
 msm_drm-$(CONFIG_DRM_MSM_DSI) += dsi/dsi_phy.o \
 	dsi/dsi_pwr.o \

@@ -111,7 +111,7 @@ struct dsi_panel_phy_props {
 	enum dsi_panel_rotation rotation;
 };
 
-#ifdef CONFIG_BOARD_B1C1
+#ifdef CONFIG_PIXEL_DSI_PANEL
 /* Pixel 3 (b1c1) Google backlight/HBM/LP support, from msm-4.14 */
 #define BL_RANGE_MAX 10
 #define HBM_RANGE_MAX 4
@@ -216,7 +216,7 @@ struct dsi_backlight_config {
 	struct led_trigger *wled;
 	struct backlight_device *raw_bd;
 
-#ifdef CONFIG_BOARD_B1C1
+#ifdef CONFIG_PIXEL_DSI_PANEL
 	u32 brightness_default_level;
 	u32 bl_actual;
 	u16 *lut;
@@ -350,7 +350,7 @@ struct dsi_panel {
 	int power_mode;
 	enum dsi_panel_physical_type panel_type;
 
-#ifdef CONFIG_BOARD_B1C1
+#ifdef CONFIG_PIXEL_DSI_PANEL
 	struct dsi_panel_vendor_info vendor_info;
 	/* VR mode commands (timing node), not in enum dsi_cmd_set_type */
 	struct dsi_panel_cmd_set vr_cmd;
@@ -494,7 +494,7 @@ void dsi_panel_calc_dsi_transfer_time(struct dsi_host_common_cfg *config,
 int dsi_panel_set_aod_mode(struct dsi_panel *panel, int level);
 int dsi_panel_update_backlight(struct dsi_panel *panel, u32 bl_lvl);
 
-#ifdef CONFIG_BOARD_B1C1
+#ifdef CONFIG_PIXEL_DSI_PANEL
 /* dsi_panel_google.c */
 int dsi_panel_cmd_set_transfer(struct dsi_panel *panel,
 			       struct dsi_panel_cmd_set *cmd);

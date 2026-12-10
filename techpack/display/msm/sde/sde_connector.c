@@ -589,7 +589,7 @@ static int _sde_connector_update_bl_scale(struct sde_connector *c_conn)
 
 	bl_config = &dsi_display->panel->bl_config;
 
-#ifdef CONFIG_BOARD_B1C1
+#ifdef CONFIG_PIXEL_DSI_PANEL
 	/* scale is applied by dsi_backlight.c on the Google backlight device */
 	bl_config->bl_scale = c_conn->bl_scale > MAX_BL_SCALE_LEVEL ?
 			MAX_BL_SCALE_LEVEL : c_conn->bl_scale;
@@ -1101,7 +1101,7 @@ void sde_connector_helper_bridge_enable(struct drm_connector *connector)
 				MSM_ENC_TX_COMPLETE);
 	c_conn->allow_bl_update = true;
 
-#ifdef CONFIG_BOARD_B1C1
+#ifdef CONFIG_PIXEL_DSI_PANEL
 	if (c_conn->connector_type == DRM_MODE_CONNECTOR_DSI) {
 		struct dsi_backlight_config *bl = &display->panel->bl_config;
 
@@ -2914,7 +2914,7 @@ struct drm_connector *sde_connector_init(struct drm_device *dev,
 		goto error_cleanup_fence;
 	}
 
-#ifndef CONFIG_BOARD_B1C1
+#ifndef CONFIG_PIXEL_DSI_PANEL
 	/* Pixel 3: dsi_backlight.c registers panel0-backlight (Google HBM/LP) */
 	rc = sde_backlight_setup(c_conn, dev);
 	if (rc) {
