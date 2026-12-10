@@ -15,12 +15,34 @@
 #include <linux/of_pci.h>
 #include "pci.h"
 
+/*
+ * Several OF nodes may share a BDF (sm8150 pcie_rc1 has qcom,mhi@0 and
+ * floral's google,abc-pcie at 01:00.0): prefer the child whose "pci-ids"
+ * lists this vendor:device (as msm-4.14 d4001297951b did), else fall back
+ * to the first devfn match.
+ */
+static struct device_node *pci_find_child_by_id(struct pci_dev *dev)
+{
+	struct device_node *node;
+	char id[10];
+
+	scnprintf(id, sizeof(id), "%04x:%04x", dev->vendor, dev->device);
+	for_each_child_of_node(dev->bus->dev.of_node, node) {
+		if (of_pci_get_devfn(node) == dev->devfn &&
+		    of_property_match_string(node, "pci-ids", id) >= 0)
+			return node;
+	}
+	return NULL;
+}
+
 void pci_set_of_node(struct pci_dev *dev)
 {
 	if (!dev->bus->dev.of_node)
 		return;
-	dev->dev.of_node = of_pci_find_child_device(dev->bus->dev.of_node,
-						    dev->devfn);
+	dev->dev.of_node = pci_find_child_by_id(dev);
+	if (!dev->dev.of_node)
+		dev->dev.of_node = of_pci_find_child_device(
+					dev->bus->dev.of_node, dev->devfn);
 }
 
 void pci_release_of_node(struct pci_dev *dev)
