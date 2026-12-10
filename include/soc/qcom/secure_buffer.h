@@ -34,6 +34,8 @@ enum vmid {
 	VMID_CP_SPSS_HLOS_SHARED = 0x24,
 	VMID_CP_CDSP = 0x2A,
 	VMID_NAV = 0x2B,
+	/* Google faceauth (Airbrush): DSP extension VM, as msm-4.14 */
+	VMID_CP_DSP_EXT = 0x2E,
 	VMID_LAST,
 	VMID_INVAL = -1
 };

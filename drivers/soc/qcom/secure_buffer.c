@@ -428,6 +428,8 @@ const char *msm_secure_vmid_to_string(int secure_vmid)
 		return "VMID_INVAL";
 	case VMID_NAV:
 		return "VMID_NAV";
+	case VMID_CP_DSP_EXT:
+		return "VMID_CP_DSP_EXT";
 	default:
 		return "Unknown VMID";
 	}
