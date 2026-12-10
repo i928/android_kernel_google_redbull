@@ -105,10 +105,14 @@
 		memory-region = <&debug_info>;
 	};
 
+	/*
+	 * DEBUG: coral's bootloader wipes ramoops_mem every boot and its
+	 * encrypted copy never decrypts, but it leaves alt_ramoops_mem alone.
+	 * Log plaintext there; msm-4.14 reads it raw via /dev/access-ramoops.
+	 */
 	ramoops {
 		compatible = "ramoops";
-		memory-region = <&ramoops_mem>;
-		alt-memory-region = <&alt_ramoops_mem>;
+		memory-region = <&alt_ramoops_mem>;
 		record-size = <0x20000>;
 		console-size = <0x100000>;
 		pmsg-size = <0x80000>;
@@ -124,6 +128,7 @@
 		compatible = "access_ramoops";
 		label = "ramoops";
 		memory-region = <&alt_ramoops_mem>;
+		status = "disabled";
 	};
 
 	keydebug {
