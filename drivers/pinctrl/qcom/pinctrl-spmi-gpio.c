@@ -986,13 +986,14 @@ static int pmic_gpio_probe(struct platform_device *pdev)
 		return -EINVAL;
 	}
 
+	/*
+	 * An empty list means "none": a dtbo overlay cannot delete a base
+	 * property, so Pixel 4 (floral) clears pm8150l's <7> with "= <>".
+	 */
 	if (of_find_property(dev->of_node, "qcom,gpios-disallowed",
-					&disallowed_count)) {
+					&disallowed_count) &&
+	    disallowed_count >= sizeof(u32)) {
 		disallowed_count /= sizeof(u32);
-		if (disallowed_count == 0) {
-			dev_err(dev, "No data in gpios-disallowed\n");
-			return -EINVAL;
-		}
 
 		disallowed = kcalloc(disallowed_count, sizeof(u32), GFP_KERNEL);
 		if (disallowed == NULL)
