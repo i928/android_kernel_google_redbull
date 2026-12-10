@@ -92,3 +92,6 @@ obj-$(CONFIG_SYSTRACE) += systrace.o
 
 # Pixel 3 (b1c1), from msm-4.14
 obj-$(CONFIG_MFD_IAXXX)		+= adnc/
+obj-$(CONFIG_AIRBRUSH_SM)	+= airbrush/
+obj-$(CONFIG_LL_ALLOCATOR)	+= ll-pool.o
+obj-$(CONFIG_AIRBRUSH_DRAM)	+= ab-dram.o

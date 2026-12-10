@@ -647,6 +647,18 @@ source "drivers/misc/ocxl/Kconfig"
 source "drivers/misc/cardreader/Kconfig"
 source "drivers/misc/fpr_FingerprintCard/Kconfig"
 source "drivers/misc/qrc/Kconfig"
+config LL_ALLOCATOR
+	bool "Linked list based allocator for Airbrush DRAM"
+
+config AIRBRUSH_DRAM
+	bool "Airbrush DRAM Manager"
+	default "n"
+	select LL_ALLOCATOR
+	---help---
+	  This option enables the Airbrush DRAM manager
+
+source "drivers/misc/airbrush/Kconfig"
+
 endmenu
 
 config OKL4_USER_VIPC

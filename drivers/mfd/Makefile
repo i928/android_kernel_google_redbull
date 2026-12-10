@@ -244,3 +244,4 @@ obj-$(CONFIG_MFD_ROHM_BD718XX)	+= rohm-bd718x7.o
 
 # Pixel 3 (b1c1), from msm-4.14
 obj-$(CONFIG_MFD_IAXXX)		+= adnc/
+obj-$(CONFIG_MFD_ABC_PCIE)	+= abc-pcie.o abc-pcie-dma-uapi.o abc-pcie-dma.o

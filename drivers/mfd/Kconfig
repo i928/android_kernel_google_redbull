@@ -1912,5 +1912,29 @@ config RAVE_SP_CORE
 	  Select this to get support for the Supervisory Processor
 	  device found on several devices in RAVE line of hardware.
 
+config  MFD_ABC_PCIE
+	bool "ABC_PCIE API Function Driver"
+	default n
+	select MFD_CORE
+	select MFD_SYSCON
+	help
+	 ABC_PCIe API Function driver.Registers other functions
+	 as MFD devices.
+
+config MULTIPLE_BAR_MAP_FOR_ABC_SFR
+	bool "Specific to vendor PCIe platform"
+	depends on MFD_ABC_PCIE
+	help
+	 Needed for vendor PCIe host setup.
+
+config MFD_ABC_PCIE_SMMU_IOVA
+	bool "Enable AB sMMU virtual addresses"
+	depends on MFD_ABC_PCIE
+	default n
+	help
+	 sMMU will use virtual addresses instead of bypass mode.
+	 This mode should be enabled whenever the main system memory
+	 address range is larger then 6GB.
+
 endmenu
 endif

@@ -25,9 +25,17 @@
 };
 
 &pcie_rc1 {
+	/*
+	 * msm-4.19 has no arm_iommu_create_mapping(): abc-pcie gets the SMMU
+	 * default domain, so ask for the S1 bypass msm-4.14's driver set by
+	 * hand (the root port may share the endpoint's IOMMU group).
+	 */
+	qcom,iommu-dma = "bypass";
+
 	abc_pcie: google,abc-pcie {
 		reg = <0 0 0 0 0 >;
 		pci-ids = "1ae0:abcd";
+		qcom,iommu-dma = "bypass";
 
 		airbrush_tmu: airbrush_tmu {
 			compatible = "abc,airbrush-tmu";
