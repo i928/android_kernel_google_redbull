@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * sm8150 v2 SoC base for the floral (Pixel 4 / 4 XL) overlays.
+ *
+ * A local copy of the base dtb, so the google dts dir never builds
+ * qcom/sm8150-v2.dtb itself (parallel race on its .d file), plus the
+ * labels and nodes the floral overlays use that the msm-4.14 qcom-base
+ * sm8150 dtsi had.
+ */
+
+#include "../qcom/sm8150-v2.dts"
+
+/* Labels the floral overlays use that the msm-4.14 sm8150.dtsi had. */
+android_fstab: &android_q_fstab { };
+msm_poweroff: &{/soc/restart@c264000} { };

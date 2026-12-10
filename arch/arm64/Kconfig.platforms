@@ -238,6 +238,14 @@ config BOARD_B1C1
 	  Build the Pixel 3 (blueline) and Pixel 3 XL (crosshatch) board
 	  device tree overlays (arch/arm64/boot/dts/google).
 
+config BOARD_FLORAL
+	bool "Google Floral (Pixel 4 / 4 XL) Family"
+	depends on ARCH_QCOM
+	select ARCH_SM8150
+	help
+	  Build the Pixel 4 (flame) and Pixel 4 XL (coral) board device
+	  tree overlays (arch/arm64/boot/dts/google).
+
 config ARCH_SDM845
 	bool "Enable Support for Qualcomm Technologies Inc. SDM845"
 	depends on ARCH_QCOM
