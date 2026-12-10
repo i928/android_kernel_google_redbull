@@ -1,3 +1,5 @@
+# Pixel 4 (floral) builds drivers/media/platform/msm/camera_floral instead.
+ifneq ($(CONFIG_BOARD_FLORAL),y)
 # SPDX-License-Identifier: GPL-2.0-only
 
 # auto-detect subdirs
@@ -22,3 +24,4 @@ LINUXINCLUDE    += \
                 -I$(srctree)/techpack/camera-msmnile/include
 obj-y += drivers/
 endif
+endif # !CONFIG_BOARD_FLORAL

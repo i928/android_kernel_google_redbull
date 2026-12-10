@@ -17,6 +17,9 @@ ifeq ($(CONFIG_BOARD_B1C1),y)
 # Pixel 3: msm-4.9 b1c1 Spectra driver + UAPI (ported via msm-4.14)
 obj-$(CONFIG_SPECTRA_CAMERA) += camera_b1c1/
 obj-$(CONFIG_MSM_VIDC_V4L2) += vidc_b1c1/
+else ifeq ($(CONFIG_BOARD_FLORAL),y)
+# Pixel 4: the msm-4.14 floral Spectra driver + UAPI (include/uapi/media/floral)
+obj-$(CONFIG_SPECTRA_CAMERA) += camera_floral/
 else
 obj-$(CONFIG_SPECTRA_CAMERA) += camera_oneplus/
 endif

@@ -2,6 +2,9 @@
  * structs (camera_b1c1); every other board keeps the header below. */
 #ifdef CONFIG_BOARD_B1C1
 #include <media/b1c1/cam_icp.h>
+#elif defined(CONFIG_BOARD_FLORAL)
+/* Pixel 4 (floral): msm-4.14 layouts for the floral camera HAL (camera_floral) */
+#include <media/floral/cam_icp.h>
 #else
 #ifndef __UAPI_CAM_ICP_H__
 #define __UAPI_CAM_ICP_H__
