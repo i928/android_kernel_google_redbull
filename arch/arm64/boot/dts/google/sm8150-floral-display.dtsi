@@ -52,6 +52,17 @@
 // Without the line below, display corruption occurs.
 &mdss_dsi0 {
 	qcom,null-insertion-enabled;
+	/*
+	 * dsi_ctrl_hw_22_phy_reset_config() (OnePlus import) reaches
+	 * DISP_CC_MISC_CMD at disp_cc_base + 0x5000 and the MDSS core GDSCR
+	 * at + 0x0, as on sdm845-sde.dtsi; the sm8150 base maps only 4 bytes
+	 * at 0xaf08000, which oopsed in cont-splash setup.
+	 */
+	reg = <0xae94000 0x400>, <0xaf03000 0x5004>;
+};
+
+&mdss_dsi1 {
+	reg = <0xae96000 0x400>, <0xaf03000 0x5004>;
 };
 
 &dsi_sim_vid {
