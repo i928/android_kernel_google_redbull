@@ -1,6 +1,13 @@
-/* SPDX-License-Identifier: GPL-2.0 */
-/*
- * Copyright (c) 2018-2019 The Linux Foundation. All rights reserved.
+/* Copyright (c) 2018-2019 The Linux Foundation. All rights reserved.
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 and
+ * only version 2 as published by the Free Software Foundation.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
  */
 
 #ifndef __SMB5_CHARGER_REG_H
@@ -22,7 +29,6 @@
 #define PERPH_SUBTYPE_OFFSET	0x05
 #define SUBTYPE_MASK		GENMASK(7, 0)
 #define INT_RT_STS_OFFSET	0x10
-#define SDAM_TYPE		0x2E
 
 /********************************
  *  CHGR Peripheral Registers  *
@@ -113,6 +119,10 @@ enum {
 #define CHGR_JEITA_THRESHOLD_BASE_REG(i)	(CHGR_BASE + 0x94 + (i * 4))
 #define CHGR_JEITA_HOT_THRESHOLD_MSB_REG	CHGR_JEITA_THRESHOLD_BASE_REG(0)
 
+#define CHGR_SAFETY_TIMER_ENABLE_CFG_REG	(CHGR_BASE + 0xA0)
+#define PRE_CHARGE_SAFETY_TIMER_EN		BIT(1)
+#define FAST_CHARGE_SAFETY_TIMER_EN		BIT(0)
+
 #define CHGR_FAST_CHARGE_SAFETY_TIMER_CFG_REG	(CHGR_BASE + 0xA2)
 #define FAST_CHARGE_SAFETY_TIMER_192_MIN	0x0
 #define FAST_CHARGE_SAFETY_TIMER_384_MIN	0x1
@@ -142,6 +152,7 @@ enum {
 
 #define DCDC_CMD_OTG_REG			(DCDC_BASE + 0x40)
 #define OTG_EN_BIT				BIT(0)
+#define FAST_ROLE_SWAP_CMD			BIT(1)
 
 #define DCDC_FSW_SEL_REG			(DCDC_BASE + 0x50)
 
@@ -155,6 +166,8 @@ enum {
 #define USBIN_COLLAPSE_FAULT_EN_BIT		BIT(4)
 
 #define DCDC_CFG_REF_MAX_PSNS_REG		(DCDC_BASE + 0x8C)
+
+#define SCHG_P_DCDC_VBOOST_CFG			(DCDC_BASE + 0x86)
 
 #define DCDC_ENG_SDCDC_CFG5_REG			(DCDC_BASE + 0xC4)
 #define ENG_SDCDC_BAT_HPWR_MASK			GENMASK(7, 6)
@@ -329,20 +342,30 @@ enum {
 
 #define DCIN_LOAD_CFG_REG			(DCIN_BASE + 0x65)
 #define INPUT_MISS_POLL_EN_BIT			BIT(5)
+#define DCIN_PON_RT_STS_BIT			BIT(6)
 
 /********************************
  *  TYPEC Peripheral Registers  *
  ********************************/
 #define TYPE_C_SNK_STATUS_REG			(TYPEC_BASE + 0x06)
 #define DETECTED_SRC_TYPE_MASK			GENMASK(6, 0)
-#define SNK_DAM_MASK				GENMASK(6, 4)
-#define SNK_DAM_500MA_BIT			BIT(6)
-#define SNK_DAM_1500MA_BIT			BIT(5)
-#define SNK_DAM_3000MA_BIT			BIT(4)
+#define SNK_RP_STD_DAM_BIT			BIT(6)
+#define SNK_RP_1P5_DAM_BIT			BIT(5)
+#define SNK_RP_3P0_DAM_BIT			BIT(4)
+
 #define SNK_RP_STD_BIT				BIT(3)
 #define SNK_RP_1P5_BIT				BIT(2)
 #define SNK_RP_3P0_BIT				BIT(1)
 #define SNK_RP_SHORT_BIT			BIT(0)
+
+#define TYPE_C_SNK_DAM_STATUS_REG		(TYPEC_BASE + 0x07)
+#define DETECTED_SNK_DAM_TYPE_MASK		GENMASK(5, 0)
+#define SNK_RPHIGH_RPHIGH_BIT			BIT(5)
+#define SNK_RPMID_RPHIGH_BIT			BIT(4)
+#define SNK_RPMID_RPMID_BIT			BIT(3)
+#define SNK_RPSTD_RPHIGH_BIT			BIT(2)
+#define SNK_RPSTD_RPMID_BIT			BIT(1)
+#define SNK_RPSTD_RPSTD_BIT			BIT(0)
 
 #define TYPE_C_SRC_STATUS_REG			(TYPEC_BASE + 0x08)
 #define DETECTED_SNK_TYPE_MASK			GENMASK(4, 0)
@@ -551,8 +574,4 @@ enum {
 /* SDAM regs */
 #define MISC_PBS_RT_STS_REG			(MISC_PBS_BASE + 0x10)
 #define PULSE_SKIP_IRQ_BIT			BIT(4)
-
-#define SDAM_QC_DET_STATUS_REG			0x58
-#define SDAM_QC_ADC_LSB_REG			0x54
-
 #endif /* __SMB5_CHARGER_REG_H */
