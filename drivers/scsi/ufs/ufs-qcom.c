@@ -2040,6 +2040,39 @@ static void ufs_qcom_parse_lpm(struct ufs_qcom_host *host)
 		pr_info("%s: will disable all LPM modes\n", __func__);
 }
 
+/*
+ * Return -EPROBE_DEFER (or another get error) if one of the optional
+ * vddp-ref-clk / vccq-parent / vccq2-parent supplies named in DT is not
+ * available yet; 0 if all named supplies can be got.
+ */
+static int ufs_qcom_supplies_ready(struct device *dev)
+{
+	static const char * const names[] = {
+		"qcom,vddp-ref-clk", "qcom,vccq-parent", "qcom,vccq2-parent",
+	};
+	char prop_name[MAX_PROP_SIZE];
+	struct device_node *sup;
+	struct regulator *reg;
+	int i;
+
+	if (!dev->of_node)
+		return 0;
+
+	for (i = 0; i < ARRAY_SIZE(names); i++) {
+		snprintf(prop_name, MAX_PROP_SIZE, "%s-supply", names[i]);
+		sup = of_parse_phandle(dev->of_node, prop_name, 0);
+		if (!sup)
+			continue;
+		of_node_put(sup);
+
+		reg = regulator_get(dev, names[i]);
+		if (IS_ERR(reg))
+			return PTR_ERR(reg);
+		regulator_put(reg);
+	}
+	return 0;
+}
+
 static int ufs_qcom_parse_reg_info(struct ufs_qcom_host *host, char *name,
 				   struct ufs_vreg **out_vreg)
 {
@@ -2186,6 +2219,18 @@ static int ufs_qcom_init(struct ufs_hba *hba)
 	} else if (IS_ERR(host->generic_phy)) {
 		err = PTR_ERR(host->generic_phy);
 		dev_err(dev, "%s: PHY get failed %d\n", __func__, err);
+		goto out_variant_clear;
+	}
+
+	/*
+	 * Defer here, before PM QoS, the bus client and its sysfs files are
+	 * set up: the unwind below does not undo those, so a later deferral
+	 * left max_bus_bw behind and the retry failed with -EEXIST.
+	 */
+	err = ufs_qcom_supplies_ready(dev);
+	if (err) {
+		dev_info(dev, "%s: supplies not ready (%d), deferring\n",
+			 __func__, err);
 		goto out_variant_clear;
 	}
 
