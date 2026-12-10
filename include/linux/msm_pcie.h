@@ -59,6 +59,12 @@ struct msm_pcie_register_event {
 	u32 options;
 };
 
+enum msm_pcie_pm_l1ss {
+	MSM_PCIE_PM_L1SS_DISABLE,
+	MSM_PCIE_PM_L1SS_L11,
+	MSM_PCIE_PM_L1SS_L12,
+};
+
 #ifdef CONFIG_PCI_MSM_MSI
 int msm_msi_init(struct device *dev);
 #else
@@ -253,6 +259,20 @@ int msm_pcie_reg_dump(struct pci_dev *pci_dev, u8 *buff, u32 len);
 int msm_pcie_assert_perst(u32 rc_idx);
 int msm_pcie_deassert_perst(u32 rc_idx);
 
+/**
+ * msm_pcie_eq_ctrl - enable/disable Gen3 link equalization (Airbrush);
+ * applied by the next link training.
+ */
+void msm_pcie_eq_ctrl(u32 rc_idx, bool eq_en);
+
+/**
+ * msm_pcie_set_l1ss_state - configure active l1ss
+ * @dev: pci device structure
+ * @l1ss - the l1ss to enable - lower power sub states will be disabled
+ */
+void msm_pcie_set_l1ss_state(struct pci_dev *dev,
+	enum msm_pcie_pm_l1ss l1ss);
+
 #else /* !CONFIG_PCI_MSM */
 static inline int msm_pcie_pm_control(enum msm_pcie_pm_opt pm_opt, u32 busnr,
 			void *user, void *data, u32 options)
@@ -329,6 +349,15 @@ static inline int msm_pcie_assert_perst(u32 rc_idx)
 static inline int msm_pcie_deassert_perst(u32 rc_idx)
 {
 	return -ENODEV;
+}
+
+static inline void msm_pcie_eq_ctrl(u32 rc_idx, bool eq_en)
+{
+}
+
+static inline void msm_pcie_set_l1ss_state(struct pci_dev *dev,
+	enum msm_pcie_pm_l1ss l1ss)
+{
 }
 #endif /* CONFIG_PCI_MSM */
 
