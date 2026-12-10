@@ -37,3 +37,5 @@ obj-$(CONFIG_S390_IOMMU) += s390-iommu.o
 obj-$(CONFIG_QTI_IOMMU_SUPPORT) += iommu-logger.o
 obj-$(CONFIG_QCOM_IOMMU) += qcom_iommu.o
 obj-$(CONFIG_VIRTIO_IOMMU) += virtio-iommu.o
+obj-$(CONFIG_IPU_IOMMU) += ipu-iommu-page-table.o
+obj-$(CONFIG_IPU_IOMMU) += ipu-iommu.o
