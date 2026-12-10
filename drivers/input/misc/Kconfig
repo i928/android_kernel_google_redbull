@@ -898,4 +898,7 @@ config INPUT_DRV2624_HAPTICS
           To compile this driver as a module, choose M here: the
           module will be called drv2624-haptics.
 
+source "drivers/input/misc/lm36011/Kconfig"
+source "drivers/input/misc/vd6281/Kconfig"
+
 endif

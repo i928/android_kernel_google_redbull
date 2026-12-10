@@ -88,3 +88,5 @@ obj-$(CONFIG_INPUT_IDEAPAD_SLIDEBAR)	+= ideapad_slidebar.o
 
 # Pixel 3 (b1c1), from msm-4.14
 obj-$(CONFIG_INPUT_DRV2624_HAPTICS)	+= drv2624.o
+obj-$(CONFIG_INPUT_LM36011)		+= lm36011/
+obj-$(CONFIG_INPUT_VD6281)		+= vd6281/
