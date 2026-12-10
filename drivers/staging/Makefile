@@ -61,3 +61,4 @@ endif
 # Pixel 3 (b1c1), from msm-4.14
 obj-$(CONFIG_S2MPB04)		+= s2mpb04/
 obj-$(CONFIG_GOOGLE_WLAN_MAC)	+= wlan_mac/
+obj-$(CONFIG_S2MPG01)		+= s2mpg01/
