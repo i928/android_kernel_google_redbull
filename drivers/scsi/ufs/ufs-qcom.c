@@ -2083,8 +2083,11 @@ static int ufs_qcom_parse_reg_info(struct ufs_qcom_host *host, char *name,
 	vreg->reg = devm_regulator_get(dev, vreg->name);
 	if (IS_ERR(vreg->reg)) {
 		ret = PTR_ERR(vreg->reg);
-		dev_err(dev, "%s: %s get failed, err=%d\n",
-			__func__, vreg->name, ret);
+		if (ret != -EPROBE_DEFER)
+			dev_err(dev, "%s: %s get failed, err=%d\n",
+				__func__, vreg->name, ret);
+		/* don't fall through: min/max-uV parsing would reset ret */
+		goto out;
 	}
 
 	snprintf(prop_name, MAX_PROP_SIZE, "%s-min-uV", name);
@@ -2239,6 +2242,9 @@ static int ufs_qcom_init(struct ufs_hba *hba)
 
 	phy_init(host->generic_phy);
 
+	if (err == -EPROBE_DEFER)
+		goto out_unregister_bus;
+
 	if (host->vddp_ref_clk) {
 		err = ufs_qcom_enable_vreg(dev, host->vddp_ref_clk);
 		if (err) {
@@ -2250,6 +2256,8 @@ static int ufs_qcom_init(struct ufs_hba *hba)
 
 	err = ufs_qcom_parse_reg_info(host, "qcom,vccq-parent",
 				      &host->vccq_parent);
+	if (err == -EPROBE_DEFER)
+		goto out_disable_vddp;
 	if (host->vccq_parent) {
 		err = ufs_qcom_config_vreg(hba->dev, host->vccq_parent, true);
 		if (err) {
@@ -2261,6 +2269,8 @@ static int ufs_qcom_init(struct ufs_hba *hba)
 
 	err = ufs_qcom_parse_reg_info(host, "qcom,vccq2-parent",
 				      &host->vccq2_parent);
+	if (err == -EPROBE_DEFER)
+		goto out_set_load_vccq_parent;
 	if (host->vccq2_parent) {
 		err = ufs_qcom_config_vreg(hba->dev, host->vccq2_parent, true);
 		if (err) {
