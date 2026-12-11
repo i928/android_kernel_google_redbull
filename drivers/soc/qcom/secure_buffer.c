@@ -450,7 +450,7 @@ bool msm_secure_v2_is_supported(void)
 
 u32 msm_secure_get_vmid_perms(u32 vmid)
 {
-	if (vmid == VMID_CP_SEC_DISPLAY)
+	if (vmid == VMID_CP_SEC_DISPLAY || vmid == VMID_CP_DSP_EXT)
 		return PERM_READ;
 	else if (vmid == VMID_CP_CDSP)
 		return PERM_READ | PERM_WRITE | PERM_EXEC;
