@@ -25,6 +25,7 @@
  */
 
 /* Include Files */
+#include <linux/namei.h>
 #include <wbuff.h>
 #include "cfg_ucfg_api.h"
 #include <wlan_hdd_includes.h>
@@ -233,6 +234,8 @@ static struct cdev wlan_hdd_state_cdev;
 static struct class *class;
 static dev_t device;
 static bool hdd_loaded = false;
+/* serializes hdd_driver_load() between /dev/wlan and floral autoload */
+static DEFINE_MUTEX(hdd_load_lock);
 
 /* the Android framework expects this param even though we don't use it */
 #define BUF_LEN 20
@@ -15652,12 +15655,15 @@ static ssize_t wlan_hdd_state_ctrl_param_write(struct file *filp,
 		goto exit;
 	}
 
+	mutex_lock(&hdd_load_lock);
 	if (!hdd_loaded) {
 		if (hdd_driver_load()) {
+			mutex_unlock(&hdd_load_lock);
 			pr_err("%s: Failed to init hdd module\n", __func__);
 			goto exit;
 		}
 	}
+	mutex_unlock(&hdd_load_lock);
 
 	if (!cds_is_driver_loaded() || cds_is_driver_recovering()) {
 		rc = wait_for_completion_timeout(&wlan_start_comp,
@@ -16667,6 +16673,53 @@ static void hdd_driver_unload(void)
  *
  * Return: 0 for success, errno on failure
  */
+#if !defined(MODULE) && IS_ENABLED(CONFIG_BOARD_FLORAL)
+/*
+ * Pixel 4 (floral): the vendor loads its msm-4.14 wlan.ko (rejected on
+ * msm-4.19) and its Wi-Fi HAL never writes "ON" to /dev/wlan, so the
+ * built-in driver, deferred until userspace can read
+ * WCNSS_qcom_cfg.ini, was never started. Start it here once the file
+ * is reachable, as the /dev/wlan "ON" path would.
+ */
+#define HDD_FLORAL_INI "/vendor/firmware/wlan/qca_cld/WCNSS_qcom_cfg.ini"
+#define HDD_FLORAL_TRIES 180
+
+static void hdd_floral_autoload(struct work_struct *work);
+static DECLARE_DELAYED_WORK(hdd_floral_autoload_work, hdd_floral_autoload);
+
+static void hdd_floral_autoload(struct work_struct *work)
+{
+	static int tries;
+	struct path path;
+
+	if (hdd_loaded)
+		return;
+
+	if (kern_path(HDD_FLORAL_INI, LOOKUP_FOLLOW, &path)) {
+		if (++tries < HDD_FLORAL_TRIES)
+			schedule_delayed_work(&hdd_floral_autoload_work, HZ);
+		else
+			pr_err("wlan: %s not found, not starting\n",
+			       HDD_FLORAL_INI);
+		return;
+	}
+	path_put(&path);
+
+	pr_info("wlan: %s found, starting driver\n", HDD_FLORAL_INI);
+	mutex_lock(&hdd_load_lock);
+	if (!hdd_loaded && hdd_driver_load())
+		pr_err("wlan: autoload failed\n");
+	mutex_unlock(&hdd_load_lock);
+}
+
+static void hdd_floral_autoload_start(void)
+{
+	schedule_delayed_work(&hdd_floral_autoload_work, HZ);
+}
+#else
+static inline void hdd_floral_autoload_start(void) {}
+#endif
+
 static int hdd_module_init(void)
 {
 	int ret;
@@ -16674,6 +16727,8 @@ static int hdd_module_init(void)
 	ret = wlan_hdd_state_ctrl_param_create();
 	if (ret)
 		pr_err("wlan_hdd_state_create:%x\n", ret);
+	else
+		hdd_floral_autoload_start();
 
 	return ret;
 }
