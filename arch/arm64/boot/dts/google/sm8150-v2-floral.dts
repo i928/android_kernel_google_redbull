@@ -119,3 +119,22 @@ msm_poweroff: &{/soc/restart@c264000} { };
 				<150 0 &pdc 107 0>,
 				<152 0 &pdc 108 0>;
 };
+
+/*
+ * vidc_floral (the msm-4.14 driver for the floral Codec2 blobs) picks its
+ * devfreq governors by qcom,bus-governor, not the kona driver's qcom,mode.
+ */
+&msm_vidc {
+	bus_cnoc {
+		qcom,bus-governor = "performance";
+	};
+	venus_bus_ddr {
+		qcom,bus-governor = "msm-vidc-ddr";
+	};
+	arm9_bus_ddr {
+		qcom,bus-governor = "performance";
+	};
+	venus_bus_llcc {
+		qcom,bus-governor = "msm-vidc-llcc";
+	};
+};

@@ -65,6 +65,7 @@ menuconfig SPECTRA_CAMERA
 
 source "drivers/media/platform/msm/camera_b1c1/Kconfig"
 source "drivers/media/platform/msm/vidc_b1c1/Kconfig"
+source "drivers/media/platform/msm/vidc_floral/Kconfig"
 source "drivers/media/platform/msm/cvp/Kconfig"
 source "drivers/media/platform/msm/npu/Kconfig"
 source "drivers/media/platform/msm/npu_legacy/Kconfig"
