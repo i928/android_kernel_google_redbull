@@ -20,6 +20,7 @@
 #include <linux/thermal.h>
 
 #include "../thermal_core.h"
+#include "qti_virtual_sensor.h"
 
 #define BCL_DRIVER_NAME       "bcl_pmic5"
 #define BCL_MONITOR_EN        0x46
@@ -86,9 +87,13 @@ struct bcl_peripheral_data {
 };
 
 struct bcl_device {
+	struct device			*device;
 	struct regmap			*regmap;
 	uint16_t			fg_bcl_addr;
 	struct bcl_peripheral_data	param[BCL_TYPE_MAX];
+	struct thermal_zone_device
+			*virtual_tz_dev[THERMAL_MAX_VIRT_SENSORS];
+	int				num_count;
 };
 
 static struct bcl_device *bcl_devices[MAX_PERPH_COUNT];
@@ -441,6 +446,96 @@ static irqreturn_t bcl_handle_irq(int irq, void *data)
 	return IRQ_HANDLED;
 }
 
+/*
+ * Google BCL virtual sensors (msm-4.14 e4364f0028d3/b55a395018f3): each child
+ * of the bcl-virtual-sensor DT node counts how many of its sensors crossed
+ * their threshold (VIRT_COUNT_THRESHOLD; a negative coefficient means "below
+ * -coefficient"). Without them bcl-virt1/2/monitor have no sensor, reads fail
+ * with -EINVAL and the Pixel thermal HAL logs errors every poll.
+ */
+static int bcl_parse_devicetree_virtual_data(struct bcl_device *bcl_perph)
+{
+	struct device_node *bcl_virtual_parent, *child;
+	const char *dt_sensor_names[THERMAL_MAX_VIRT_SENSORS];
+	struct thermal_zone_device *tzd;
+	struct virtual_sensor_data virtual_sensor;
+	int rc = 0, i, count = 0;
+
+	bcl_perph->num_count = 0;
+	bcl_virtual_parent = of_find_node_by_name(NULL, "bcl-virtual-sensor");
+	if (!bcl_virtual_parent)
+		return 0;
+
+	for_each_available_child_of_node(bcl_virtual_parent, child) {
+		if (count >= THERMAL_MAX_VIRT_SENSORS) {
+			pr_err("Reached maximum number of virtual sensors\n");
+			of_node_put(child);
+			break;
+		}
+		memset(&virtual_sensor, 0, sizeof(virtual_sensor));
+		strlcpy(virtual_sensor.virt_zone_name, child->name,
+			THERMAL_NAME_LENGTH);
+		virtual_sensor.logic = VIRT_COUNT_THRESHOLD;
+		virtual_sensor.avg_offset = 0;
+		virtual_sensor.avg_denominator = 1;
+		rc = of_property_read_u32(child, "num_sensors",
+					&(virtual_sensor.num_sensors));
+		if (rc < 0 || virtual_sensor.num_sensors <= 0 ||
+		    virtual_sensor.num_sensors > THERMAL_MAX_VIRT_SENSORS) {
+			pr_err("%s: bad num_sensors\n", child->name);
+			rc = -EINVAL;
+			goto put_child;
+		}
+		virtual_sensor.coefficient_ct = virtual_sensor.num_sensors;
+		rc = of_property_read_u32_array(child, "coefficients",
+					(u32 *)virtual_sensor.coefficients,
+					virtual_sensor.num_sensors);
+		if (rc < 0) {
+			pr_err("%s: cannot read coefficients\n", child->name);
+			goto put_child;
+		}
+		rc = of_property_read_string_array(child, "sensor-names",
+					dt_sensor_names,
+					virtual_sensor.num_sensors);
+		if (rc < 0) {
+			pr_err("%s: cannot read sensor names\n", child->name);
+			goto put_child;
+		}
+		for (i = 0; i < virtual_sensor.num_sensors; i++) {
+			tzd = thermal_zone_get_zone_by_name(dt_sensor_names[i]);
+			if (IS_ERR(tzd)) {
+				pr_debug("%s: zone %s not available yet\n",
+					 child->name, dt_sensor_names[i]);
+				rc = -EPROBE_DEFER;
+				goto put_child;
+			}
+			/* only read by the register call below */
+			virtual_sensor.sensor_names[i] =
+					(char *)dt_sensor_names[i];
+		}
+		tzd = devm_thermal_of_virtual_sensor_register(bcl_perph->device,
+							      &virtual_sensor);
+		if (IS_ERR(tzd)) {
+			dev_err(bcl_perph->device,
+				"Couldn't register virtual sensor %s: %ld\n",
+				child->name, PTR_ERR(tzd));
+			rc = -EINVAL;
+			goto put_child;
+		}
+		bcl_perph->virtual_tz_dev[count++] = tzd;
+		bcl_perph->num_count = count;
+		thermal_zone_device_update(tzd, THERMAL_DEVICE_UP);
+	}
+	rc = 0;
+	goto put_parent;
+
+put_child:
+	of_node_put(child);
+put_parent:
+	of_node_put(bcl_virtual_parent);
+	return rc;
+}
+
 static int bcl_get_devicetree_data(struct platform_device *pdev,
 					struct bcl_device *bcl_perph)
 {
@@ -612,6 +707,11 @@ static int bcl_remove(struct platform_device *pdev)
 		thermal_zone_of_sensor_unregister(&pdev->dev,
 				bcl_perph->param[i].tz_dev);
 	}
+	for (i = 0; i < bcl_perph->num_count; i++) {
+		if (bcl_perph->virtual_tz_dev[i])
+			thermal_zone_of_sensor_unregister(&pdev->dev,
+					bcl_perph->virtual_tz_dev[i]);
+	}
 
 	return 0;
 }
@@ -619,6 +719,7 @@ static int bcl_remove(struct platform_device *pdev)
 static int bcl_probe(struct platform_device *pdev)
 {
 	struct bcl_device *bcl_perph = NULL;
+	int rc;
 
 	if (bcl_device_ct >= MAX_PERPH_COUNT) {
 		dev_err(&pdev->dev, "Max bcl peripheral supported already.\n");
@@ -629,6 +730,12 @@ static int bcl_probe(struct platform_device *pdev)
 	if (!bcl_devices[bcl_device_ct])
 		return -ENOMEM;
 	bcl_perph = bcl_devices[bcl_device_ct];
+	bcl_perph->device = &pdev->dev;
+	if (bcl_device_ct == 0) {
+		rc = bcl_parse_devicetree_virtual_data(bcl_perph);
+		if (rc < 0)
+			return rc;
+	}
 
 	bcl_perph->regmap = dev_get_regmap(pdev->dev.parent, NULL);
 	if (!bcl_perph->regmap) {
