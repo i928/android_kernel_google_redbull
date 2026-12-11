@@ -1026,11 +1026,34 @@ int set_outbound_iatu(struct outb_region outreg)
  * comes from DT (qcom,iommu-dma = "bypass" on the abc-pcie node, as the
  * msm-4.14 driver set S1 bypass by hand unless MFD_ABC_PCIE_SMMU_IOVA).
  */
+/*
+ * Domain detached on enter_el2: the hypervisor/TZ take over the endpoint's
+ * stream (SID 0x1e7e) for faceauth, and PAS auth_and_reset of the faceauth
+ * firmware fails while HLOS still maps it. The root port shares the
+ * endpoint's IOMMU group, so (de)attach the whole group.
+ */
+static struct iommu_domain *abc_pcie_smmu_domain;
+
 static int abc_pcie_smmu_attach(struct device *dev)
 {
 	struct iommu_domain *domain = iommu_get_domain_for_dev(dev);
 	int bypass = 0;
 	int ret;
+
+	if (!domain && abc_pcie_smmu_domain) {
+		struct iommu_group *group = iommu_group_get(dev);
+
+		if (!group)
+			return -ENODEV;
+		ret = iommu_attach_group(abc_pcie_smmu_domain, group);
+		iommu_group_put(group);
+		if (ret) {
+			dev_err(dev, "%s: failed to attach IOMMU group (%d)\n",
+				__func__, ret);
+			return ret;
+		}
+		domain = abc_pcie_smmu_domain;
+	}
 
 	if (!domain) {
 		dev_err(dev, "%s: no IOMMU domain\n", __func__);
@@ -1058,8 +1081,20 @@ static int abc_pcie_smmu_attach(struct device *dev)
 
 static void abc_pcie_smmu_detach(struct device *dev)
 {
+	struct iommu_domain *domain = iommu_get_domain_for_dev(dev);
+	struct iommu_group *group;
+
 	atomic_fetch_and(~ABC_PCIE_SMMU_ATTACH_STATE_MASK,
 			&abc_dev->link_state);
+
+	if (!domain)
+		return;
+	group = iommu_group_get(dev);
+	if (!group)
+		return;
+	abc_pcie_smmu_domain = domain;
+	iommu_detach_group(domain, group);
+	iommu_group_put(group);
 }
 
 static int abc_pcie_smmu_setup(struct device *dev, struct abc_pcie_devdata *abc)
