@@ -88,10 +88,32 @@
 
 	qcom,mdss-dsi-display-timings {
 		timing@0 {
+			/*
+			 * Display on again after the PPS: dsi_display_enable()
+			 * sends the PPS after DSI_CMD_SET_ON, and a panel that
+			 * lost power ignored the 0x29 at the end of the ON set
+			 * (0x0A read 0x99, display-on bit clear): black screen
+			 * after any longer screen-off on msm-4.19.
+			 */
+			qcom,mdss-dsi-post-panel-on-command = [
+				05 01 00 00 00 00 01 29    /* display on */
+			];
+			qcom,mdss-dsi-post-panel-on-command-state = "dsi_lp_mode";
 			qcom,mdss-dsi-panel-phy-timings =
-				[00 21 08 08 25 23 08 08 06 02 04 00 1B 18];
+			[00 21 08 08 25 23 08 08 06 02 04 00 1B 18];
 		};
 		timing@1 {
+			/*
+			 * Display on again after the PPS: dsi_display_enable()
+			 * sends the PPS after DSI_CMD_SET_ON, and a panel that
+			 * lost power ignored the 0x29 at the end of the ON set
+			 * (0x0A read 0x99, display-on bit clear): black screen
+			 * after any longer screen-off on msm-4.19.
+			 */
+			qcom,mdss-dsi-post-panel-on-command = [
+				05 01 00 00 00 00 01 29    /* display on */
+			];
+			qcom,mdss-dsi-post-panel-on-command-state = "dsi_lp_mode";
 			qcom,mdss-dsi-panel-phy-timings =
 				[00 21 08 08 25 23 08 08 06 02 04 00 1B 18];
 		};
