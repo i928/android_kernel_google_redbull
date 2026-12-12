@@ -1384,10 +1384,16 @@ unsigned int uclamp_task(struct task_struct *p)
 	return util;
 }
 
+/*
+ * Placement hint only (find_best_target(), select_cpu_candidates()): with
+ * schedtune it is schedtune.prefer_high_cap, not schedtune.boost, which
+ * only boosts utilization (msm-4.14 "sched: separate boost signal from
+ * placement hint").
+ */
 bool uclamp_boosted(struct task_struct *p)
 {
 #ifdef CONFIG_SCHED_TUNE
-	return schedtune_task_boost(p) > 0;
+	return schedtune_prefer_high_cap(p);
 #endif
 	return false;
 }
