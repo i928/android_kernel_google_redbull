@@ -1841,6 +1841,7 @@ const char *cmd_set_prop_map[DSI_CMD_SET_MAX] = {
 	"qcom,mdss-dsi-lp1-command",
 	"qcom,mdss-dsi-lp2-command",
 	"qcom,mdss-dsi-nolp-command",
+	"qcom,mdss-dsi-post-nolp-command",
 	"PPS not parsed from DTSI, generated dynamically",
 	"ROI not parsed from DTSI, generated dynamically",
 	"qcom,mdss-dsi-timing-switch-command",
@@ -1886,6 +1887,7 @@ const char *cmd_set_state_map[DSI_CMD_SET_MAX] = {
 	"qcom,mdss-dsi-lp1-command-state",
 	"qcom,mdss-dsi-lp2-command-state",
 	"qcom,mdss-dsi-nolp-command-state",
+	"qcom,mdss-dsi-post-nolp-command-state",
 	"PPS not parsed from DTSI, generated dynamically",
 	"ROI not parsed from DTSI, generated dynamically",
 	"qcom,mdss-dsi-timing-switch-command-state",
@@ -4336,6 +4338,19 @@ int dsi_panel_set_nolp(struct dsi_panel *panel)
 	if (rc)
 		DSI_ERR("[%s] failed to send DSI_CMD_SET_NOLP cmd, rc=%d\n",
 		       panel->name, rc);
+
+	/*
+	 * s6e3hc2's NOLP set starts with display off (0x28); display on
+	 * (0x29) is in its post-nolp set (msm-4.14 DSI_CMD_SET_POST_NOLP).
+	 * Without it the panel stayed dark leaving AOD (0x0A read 0x99).
+	 */
+	if (!rc && panel->cur_mode->priv_info->cmd_sets[
+			DSI_CMD_SET_POST_NOLP].count) {
+		rc = dsi_panel_tx_cmd_set(panel, DSI_CMD_SET_POST_NOLP);
+		if (rc)
+			DSI_ERR("[%s] failed to send DSI_CMD_SET_POST_NOLP cmd, rc=%d\n",
+				panel->name, rc);
+	}
 
 	oneplus_panel_status = 2; // DISPLAY_POWER_ON
 
