@@ -211,24 +211,15 @@ bool sched_energy_update;
 int sched_energy_aware_handler(struct ctl_table *table, int write,
 		void *buffer, size_t *lenp, loff_t *ppos)
 {
-	int ret, state;
-
-	if (write && !capable(CAP_SYS_ADMIN))
-		return -EPERM;
-
-	ret = proc_dointvec_minmax(table, write, buffer, lenp, ppos);
-	if (!ret && write) {
-		state = static_branch_unlikely(&sched_energy_present);
-		if (state != sysctl_sched_energy_aware) {
-			mutex_lock(&sched_energy_mutex);
-			sched_energy_update = 1;
-			rebuild_sched_domains();
-			sched_energy_update = 0;
-			mutex_unlock(&sched_energy_mutex);
-		}
-	}
-
-	return ret;
+	/*
+	 * msm-4.14 semantics: a cheap runtime switch that wakeup placement
+	 * checks (select_task_rq_fair()), not a sched-domain rebuild plus a
+	 * static key flip. The Pixel power HAL clears it for every app and
+	 * camera launch, which on upstream 4.19 also needed CAP_SYS_ADMIN
+	 * (hal_power_default has none: the writes failed, ~600 denials per
+	 * boot). Access is left to the file mode and SELinux.
+	 */
+	return proc_dointvec_minmax(table, write, buffer, lenp, ppos);
 }
 #endif
 
@@ -343,9 +334,6 @@ static bool build_perf_domains(const struct cpumask *cpu_map)
 	struct perf_domain *pd = NULL, *tmp;
 	int cpu = cpumask_first(cpu_map);
 	struct root_domain *rd = cpu_rq(cpu)->rd;
-
-	if (!sysctl_sched_energy_aware)
-		goto free;
 
 	/*
 	 * EAS gets disabled when there are no asymmetric capacity
