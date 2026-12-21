@@ -2210,6 +2210,10 @@ static int dsi_panel_parse_misc_features(struct dsi_panel *panel)
 	panel->lp11_init = utils->read_bool(utils->data,
 			"qcom,mdss-dsi-lp11-init");
 
+	if (utils->read_u32(utils->data, "qcom,mdss-dsi-init-delay-us",
+			    &panel->init_delay_us))
+		panel->init_delay_us = 0;
+
 	panel->reset_gpio_always_on = utils->read_bool(utils->data,
 			"qcom,platform-reset-gpio-always-on");
 
@@ -4378,6 +4382,9 @@ int dsi_panel_prepare(struct dsi_panel *panel)
 #endif
 
 	mutex_lock(&panel->panel_lock);
+
+	if (panel->init_delay_us)
+		usleep_range(panel->init_delay_us, panel->init_delay_us + 100);
 
 	if (panel->lp11_init) {
 		rc = dsi_panel_power_on(panel);
