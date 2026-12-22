@@ -631,6 +631,7 @@ struct wcd_mbhc {
 
 	struct wcd_mbhc_fn *mbhc_fn;
 	bool force_linein;
+	bool swap_detect;
 	struct device_node *fsa_np;
 	struct notifier_block fsa_nb;
 };
