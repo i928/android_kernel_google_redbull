@@ -14,6 +14,7 @@
 #include "sm6150-lpi.dtsi"
 #include <dt-bindings/clock/qcom,audio-ext-clk.h>
 #include <dt-bindings/sound/audio-codec-port-types.h>
+#include <dt-bindings/sound/qcom,bolero-clk-rsc.h>
 
 &bolero {
 	qcom,num-macros = <4>;
@@ -22,6 +23,28 @@
 	slew_rate_reg2 = <0x62B6F004 0x0>;
 	slew_rate_val1 = <0x3333 0x0>;
 	slew_rate_val2 = <0xF 0x0>;
+
+	/*
+	 * 4.19 clock manager, set up to do what msm-4.14 does on sm6150:
+	 * TX is the default clock of all macros, RX and WSA switch to their
+	 * own, and the VA macro always runs from the TX clocks. The fs-gen
+	 * sequence is what 4.14's VA_MCLK widget writes.
+	 */
+	bolero-clk-rsc-mngr {
+		compatible = "qcom,bolero-clk-rsc-mngr";
+		qcom,fs-gen-sequence = <0x3000 0x1>, <0x3004 0x1>,
+				<0x3080 0x2>;
+		qcom,rx_mclk_mode_muxsel = <0x62c25020>;
+		clock-names = "tx_core_clk", "tx_npl_clk",
+				"rx_core_clk", "rx_npl_clk",
+				"wsa_core_clk", "wsa_npl_clk",
+				"va_core_clk", "va_npl_clk";
+		clocks = <&clock_audio_tx_1 0>, <&clock_audio_tx_2 0>,
+				<&clock_audio_rx_1 0>, <&clock_audio_rx_2 0>,
+				<&clock_audio_wsa_1 0>, <&clock_audio_wsa_2 0>,
+				<&clock_audio_tx_1 0>, <&clock_audio_tx_2 0>;
+	};
+
 	tx_macro: tx-macro@62ec0000 {
 		compatible = "qcom,tx-macro";
 		reg = <0x62ec0000 0x0>;
@@ -59,6 +82,7 @@
 
 	rx_macro: rx-macro@62ee0000 {
 		compatible = "qcom,rx-macro";
+		qcom,default-clk-id = <TX_CORE_CLK>;
 		reg = <0x62ee0000 0x0>;
 		clock-names = "rx_core_clk", "rx_npl_clk";
 		clocks = <&clock_audio_rx_1 0>,
@@ -91,6 +115,7 @@
 
 	wsa_macro: wsa-macro@62f00000 {
 		compatible = "qcom,wsa-macro";
+		qcom,default-clk-id = <TX_CORE_CLK>;
 		reg = <0x62f00000 0x0>;
 		clock-names = "wsa_core_clk", "wsa_npl_clk";
 		clocks = <&clock_audio_wsa_1 0>,
@@ -145,6 +170,7 @@
 
 	va_macro: va-macro@62f20000 {
 		compatible = "qcom,va-macro";
+		qcom,default-clk-id = <TX_CORE_CLK>;
 		reg = <0x62f20000 0x0>;
 		clock-names = "va_core_clk";
 		clocks = <&clock_audio_va 0>;

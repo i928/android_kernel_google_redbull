@@ -42,6 +42,10 @@
 		bolero: bolero-cdc {
 			compatible = "qcom,bolero-codec";
 
+			bolero-clk-rsc-mngr {
+				compatible = "qcom,bolero-clk-rsc-mngr";
+			};
+
 			va_macro: va-macro@62f20000 {
 			};
 
