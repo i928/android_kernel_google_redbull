@@ -130,6 +130,7 @@ struct qusb_phy {
 	struct mutex		lock;
 	void __iomem		*base;
 	void __iomem		*efuse_reg;
+	bool			skip_efuse_reg;
 	void __iomem		*refgen_north_bg_reg;
 	void __iomem		*eud_enable_reg;
 
@@ -671,7 +672,7 @@ static int qusb_phy_init(struct usb_phy *phy)
 					qphy->init_seq_len, 0);
 	}
 
-	if (qphy->efuse_reg) {
+	if (qphy->efuse_reg && !qphy->skip_efuse_reg) {
 		qusb_phy_get_tune1_param(qphy);
 
 		pr_debug("%s(): Programming TUNE1 parameter as:%x\n", __func__,
@@ -1249,6 +1250,10 @@ static int qusb_phy_probe(struct platform_device *pdev)
 			qphy->emu_phy_base = NULL;
 		}
 	}
+
+	/* Pixel 4a: TUNE1 comes from the DT init sequence, not the fuse */
+	qphy->skip_efuse_reg = of_property_read_bool(dev->of_node,
+						     "skip_efuse_reg");
 
 	res = platform_get_resource_byname(pdev, IORESOURCE_MEM,
 							"efuse_addr");
