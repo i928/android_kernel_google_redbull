@@ -1974,8 +1974,8 @@
 		reg = <0x7c4000 0x1000>, <0x7c5000 0x1000>;
 		reg-names = "hc_mem", "cmdq_mem";
 
-		interrupts = <IRQ_TYPE_NONE 641 IRQ_TYPE_NONE>,
-					<IRQ_TYPE_NONE 644 IRQ_TYPE_NONE>;
+		interrupts = <GIC_SPI 641 IRQ_TYPE_LEVEL_HIGH>,
+					<GIC_SPI 644 IRQ_TYPE_LEVEL_HIGH>;
 		interrupt-names = "hc_irq", "pwr_irq";
 		sdhc-msm-crypto = <&sdcc1_ice>;
 
@@ -2049,8 +2049,8 @@
 		reg = <0x8804000 0x1000>;
 		reg-names = "hc_mem";
 
-		interrupts = <IRQ_TYPE_NONE 204 IRQ_TYPE_NONE>,
-					<IRQ_TYPE_NONE 222 IRQ_TYPE_NONE>;
+		interrupts = <GIC_SPI 204 IRQ_TYPE_LEVEL_HIGH>,
+					<GIC_SPI 222 IRQ_TYPE_LEVEL_HIGH>;
 		interrupt-names = "hc_irq", "pwr_irq";
 
 		qcom,bus-width = <4>;
