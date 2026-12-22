@@ -82,7 +82,14 @@ ifeq ($(CONFIG_ARCH_SDM845), y)
 LINUXINCLUDE    += \
                 -include $(srctree)/techpack/audio/config/sdm845autoconf.h
 endif
+ifeq ($(CONFIG_BOARD_SUNFISH),y)
+# built in: probe in the order msm-4.14 loads the modules (soc/ needs dsp/)
+obj-y += dsp/
+obj-y += ipc/
+obj-y += soc/
+else
 obj-y += soc/
 obj-y += dsp/
 obj-y += ipc/
+endif
 obj-y += asoc/

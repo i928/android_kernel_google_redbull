@@ -264,6 +264,12 @@ KBUILD_EXTRA_SYMBOLS +=$(OUT)/obj/vendor/qcom/opensource/audio-kernel/soc/Module
 endif
 
 ifeq ($(KERNEL_BUILD), 1)
+ifeq ($(CONFIG_BOARD_SUNFISH),y)
+	# built in: the codecs use these; listed again below, kbuild drops repeats
+	obj-$(CONFIG_WCD9XXX_CODEC_CORE) += wcd_core_dlkm.o
+	obj-$(CONFIG_SND_SOC_WCD9XXX_V2) += wcd9xxx_dlkm.o
+	obj-$(CONFIG_SND_SOC_WCD_MBHC) += mbhc_dlkm.o
+endif
 	obj-y	+= wcd934x/
 	obj-y	+= wcd937x/
 	obj-y	+= wcd938x/

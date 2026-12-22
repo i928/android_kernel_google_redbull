@@ -9,8 +9,9 @@
 #include <linux/ratelimit.h>
 #include <dsp/digital-cdc-rsc-mgr.h>
 
-struct mutex hw_vote_lock;
-static bool is_init_done;
+static DEFINE_MUTEX(hw_vote_lock);
+/* usable from the start: built in, users can probe before audio_q6_init() */
+static bool is_init_done = true;
 
 /**
  * digital_cdc_rsc_mgr_hw_vote_enable - Enables hw vote in DSP
@@ -88,12 +89,10 @@ EXPORT_SYMBOL(digital_cdc_rsc_mgr_hw_vote_reset);
 
 void digital_cdc_rsc_mgr_init(void)
 {
-	mutex_init(&hw_vote_lock);
 	is_init_done = true;
 }
 
 void digital_cdc_rsc_mgr_exit(void)
 {
-	mutex_destroy(&hw_vote_lock);
 	is_init_done = false;
 }

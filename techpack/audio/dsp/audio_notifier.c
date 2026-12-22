@@ -99,8 +99,8 @@ static struct service_info service_data[AUDIO_NOTIFIER_MAX_SERVICES]
 };
 
 /* Master list of all audio notifier clients */
-struct list_head   client_list;
-struct mutex       notifier_mutex;
+static LIST_HEAD(client_list);
+static DEFINE_MUTEX(notifier_mutex);
 
 static int audio_notifer_get_default_service(int domain)
 {
@@ -577,8 +577,6 @@ static int __init audio_notifier_subsys_init(void)
 {
 	int i, j;
 
-	mutex_init(&notifier_mutex);
-	INIT_LIST_HEAD(&client_list);
 	for (i = 0; i < AUDIO_NOTIFIER_MAX_SERVICES; i++) {
 		for (j = 0; j < AUDIO_NOTIFIER_MAX_DOMAINS; j++) {
 			if (service_data[i][j].state <= NO_SERVICE)
@@ -606,12 +604,22 @@ static int __init audio_notifier_late_init(void)
 	return 0;
 }
 
+#ifndef MODULE
+/*
+ * Built in, clients that link before this driver (pinctrl-lpi) register
+ * before audio_notifier_init() runs: the notifier heads must exist by then.
+ */
+subsys_initcall(audio_notifier_subsys_init);
+#endif
+
 #ifdef CONFIG_MSM_QDSP6_PDR
 static int __init audio_notifier_init(void)
 {
 	int ret;
 
+#ifdef MODULE
 	audio_notifier_subsys_init();
+#endif
 
 	ret = audio_pdr_register(&pdr_nb);
 	if (ret < 0) {
@@ -628,7 +636,9 @@ static int __init audio_notifier_init(void)
 #else
 static int __init audio_notifier_init(void)
 {
+#ifdef MODULE
 	audio_notifier_subsys_init();
+#endif
 	audio_notifer_disable_service(AUDIO_NOTIFIER_PDR_SERVICE);
 
 	audio_notifier_late_init();
