@@ -85,7 +85,8 @@ struct qpnp_pon {
 	bool			log_kpd_event;
 };
 
-#ifdef CONFIG_BOARD_B1C1
+#if defined(CONFIG_BOARD_B1C1) || defined(CONFIG_BOARD_FLORAL) || \
+	defined(CONFIG_BOARD_SUNFISH)
 /*
  * Pixel bootloader values (msm-4.14): the bootloader decodes these from
  * SOFT_RB_SPARE, so they must not take the OnePlus numbering below.
