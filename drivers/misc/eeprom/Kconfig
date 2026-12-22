@@ -29,6 +29,14 @@ config EEPROM_AT24
 	  This driver can also be built as a module.  If so, the module
 	  will be called at24.
 
+config EEPROM_AT24_GBMS
+	bool "Battery pack EEPROM with Google battery storage (Pixel 4a)"
+	depends on I2C && SYSFS && !EEPROM_AT24
+	select NVMEM
+	help
+	  msm-4.14's at24 driver with the gbms_storage provider: battery ID,
+	  cycle bins and capacity history for google_battery and qpnp-qg.
+
 config EEPROM_AT25
 	tristate "SPI EEPROMs from most vendors"
 	depends on SPI && SYSFS
