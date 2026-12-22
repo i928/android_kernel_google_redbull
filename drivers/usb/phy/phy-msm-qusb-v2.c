@@ -1222,10 +1222,15 @@ static int qusb2_get_regulators(struct qusb_phy *qphy)
 		return PTR_ERR(qphy->vdda18);
 	}
 
-	/* sdmmagpie (as on msm-4.14) has no refgen supply for this PHY */
-	qphy->refgen = devm_regulator_get_optional(dev, "refgen");
-	if (PTR_ERR(qphy->refgen) == -ENODEV)
-		qphy->refgen = NULL;
+	/*
+	 * sdmmagpie (as on msm-4.14) has no refgen supply for this PHY. Look at
+	 * the property: the regulator core would also find the SoC's
+	 * "refgen" regulator by name, and that one cannot set a voltage.
+	 */
+	if (!of_find_property(dev->of_node, "refgen-supply", NULL))
+		return 0;
+
+	qphy->refgen = devm_regulator_get(dev, "refgen");
 	if (IS_ERR(qphy->refgen)) {
 		dev_err(dev, "unable to get refgen supply\n");
 		return PTR_ERR(qphy->refgen);
