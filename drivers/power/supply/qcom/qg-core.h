@@ -1,8 +1,14 @@
-/* SPDX-License-Identifier: GPL-2.0 */
-/*
- * Copyright (c) 2018-2021 The Linux Foundation. All rights reserved.
+/* Copyright (c) 2018-2019 The Linux Foundation. All rights reserved.
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 and
+ * only version 2 as published by the Free Software Foundation.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
  */
-
 #ifndef __QG_CORE_H__
 #define __QG_CORE_H__
 
@@ -58,8 +64,9 @@ struct qg_dt {
 	int			min_sleep_time_secs;
 	int			sys_min_volt_mv;
 	int			fvss_vbat_mv;
+	int			fvss_fifo_count;
+	int			fvss_interval_ms;
 	int			tcss_entry_soc;
-	int			esr_low_temp_threshold;
 	bool			hold_soc_while_full;
 	bool			linearize_soc;
 	bool			cl_disable;
@@ -67,7 +74,6 @@ struct qg_dt {
 	bool			esr_disable;
 	bool			esr_discharge_enable;
 	bool			qg_ext_sense;
-	bool			use_cp_iin_sns;
 	bool			use_s7_ocv;
 	bool			qg_sleep_config;
 	bool			qg_fast_chg_cfg;
@@ -75,6 +81,8 @@ struct qg_dt {
 	bool			multi_profile_load;
 	bool			tcss_enable;
 	bool			bass_enable;
+	const char		*batt_type_name;
+	bool			qg_cycle_disable;
 };
 
 struct qg_esr_data {
@@ -91,18 +99,18 @@ struct qpnp_qg {
 	struct pmic_revid_data	*pmic_rev_id;
 	struct regmap		*regmap;
 	struct qpnp_vadc_chip	*vadc_dev;
-	struct soh_profile      *sp;
+	struct soh_profile	*sp;
 	struct power_supply	*qg_psy;
 	struct class		*qg_class;
 	struct device		*qg_device;
 	struct cdev		qg_cdev;
-	struct device_node      *batt_node;
-	struct dentry		*dfs_root;
+	struct device_node	*batt_node;
 	dev_t			dev_no;
 	struct work_struct	udata_work;
 	struct work_struct	scale_soc_work;
 	struct work_struct	qg_status_change_work;
 	struct delayed_work	qg_sleep_exit_work;
+	struct delayed_work	qg_temp_chk_work;
 	struct notifier_block	nb;
 	struct mutex		bus_lock;
 	struct mutex		data_lock;
@@ -114,7 +122,6 @@ struct qpnp_qg {
 	struct votable		*good_ocv_irq_disable_votable;
 	u32			qg_base;
 	u8			qg_subtype;
-	u8			qg_mode;
 
 	/* local data variables */
 	u32			batt_id_ohm;
@@ -124,12 +131,10 @@ struct qpnp_qg {
 	struct power_supply	*usb_psy;
 	struct power_supply	*dc_psy;
 	struct power_supply	*parallel_psy;
-	struct power_supply	*cp_psy;
 	struct qg_esr_data	esr_data[QG_MAX_ESR_COUNT];
 
 	/* status variable */
 	u32			*debug_mask;
-	u32			qg_version;
 	bool			qg_device_open;
 	bool			profile_loaded;
 	bool			battery_missing;
@@ -143,9 +148,10 @@ struct qpnp_qg {
 	bool			charge_full;
 	bool			force_soc;
 	bool			fvss_active;
+	bool			vbat_fifo_acc;
 	bool			tcss_active;
 	bool			bass_active;
-	bool			first_profile_load;
+	bool			is_charger_mode;
 	int			charge_status;
 	int			charge_type;
 	int			chg_iterm_ma;
@@ -163,8 +169,6 @@ struct qpnp_qg {
 	int			tcss_entry_count;
 	int			max_fcc_limit_ma;
 	int			bsoc_bass_entry;
-	int			qg_v_ibat;
-	int			qg_charge_counter;
 	u32			fifo_done_count;
 	u32			wa_flags;
 	u32			seq_no;
@@ -175,13 +179,19 @@ struct qpnp_qg {
 	u32			s2_state_mask;
 	u32			soc_fvss_entry;
 	u32			vbat_fvss_entry;
-	u32			max_fifo_length;
+	u32			fifo_count;
+	u64			vbat_fifo_avg;
+	u32			vbat_fifo_now[16];
 	ktime_t			last_user_update_time;
 	ktime_t			last_fifo_update_time;
 	unsigned long		last_maint_soc_update_time;
 	unsigned long		suspend_time;
 	struct iio_channel	*batt_therm_chan;
 	struct iio_channel	*batt_id_chan;
+	struct wakeup_source	qg_wakelock;
+
+	/* GPN in eeprom*/
+	const char		*batt_gpn;
 
 	/* soc params */
 	int			catch_up_soc;
@@ -190,8 +200,10 @@ struct qpnp_qg {
 	int			pon_soc;
 	int			batt_soc;
 	int			cc_soc;
+	int			charge_counter;
 	int			full_soc;
 	int			sys_soc;
+	int			cutoff_soc;
 	int			last_adj_ssoc;
 	int			recharge_soc;
 	int			batt_age_level;
@@ -205,6 +217,7 @@ struct qpnp_qg {
 	struct cap_learning	*cl;
 	/* charge counter */
 	struct cycle_counter	*counter;
+	char			cycle_str[BUCKET_COUNT * 6 + 2];
 	/* ttf */
 	struct ttf		*ttf;
 };
@@ -263,14 +276,5 @@ enum qg_wa_flags {
 	QG_PON_OCV_WA = BIT(3),
 };
 
-enum qg_version {
-	QG_PMIC5,
-	QG_LITE,
-};
-
-enum qg_mode {
-	QG_V_I_MODE,
-	QG_V_MODE,
-};
 
 #endif /* __QG_CORE_H__ */

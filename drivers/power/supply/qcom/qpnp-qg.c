@@ -1,11 +1,17 @@
-// SPDX-License-Identifier: GPL-2.0-only
-/*
- * Copyright (c) 2018-2021 The Linux Foundation. All rights reserved.
+/* Copyright (c) 2018-2020 The Linux Foundation. All rights reserved.
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 and
+ * only version 2 as published by the Free Software Foundation.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
  */
 
 #define pr_fmt(fmt)	"QG-K: %s: " fmt, __func__
 
-#include <linux/debugfs.h>
 #include <linux/alarmtimer.h>
 #include <linux/cdev.h>
 #include <linux/device.h>
@@ -16,7 +22,6 @@
 #include <linux/of.h>
 #include <linux/of_irq.h>
 #include <linux/of_batterydata.h>
-#include <linux/of_device.h>
 #include <linux/platform_device.h>
 #include <linux/power_supply.h>
 #include <linux/regmap.h>
@@ -36,88 +41,36 @@
 #include "qg-soc.h"
 #include "qg-battery-profile.h"
 #include "qg-defs.h"
+#include "../google/google_bms.h"
 
 static int qg_debug_mask;
+module_param_named(
+	debug_mask, qg_debug_mask, int, 0600
+);
 
 static int qg_esr_mod_count = 30;
-static ssize_t esr_mod_count_show(struct device *dev, struct device_attribute
-				     *attr, char *buf)
-{
-	return snprintf(buf, PAGE_SIZE, "%d\n", qg_esr_mod_count);
-}
-
-static ssize_t esr_mod_count_store(struct device *dev,
-		struct device_attribute *attr, const char *buf, size_t count)
-{
-	int val;
-
-	if (kstrtos32(buf, 0, &val))
-		return -EINVAL;
-
-	qg_esr_mod_count = val;
-
-	return count;
-}
-static DEVICE_ATTR_RW(esr_mod_count);
+module_param_named(
+	esr_mod_count, qg_esr_mod_count, int, 0600
+);
 
 static int qg_esr_count = 3;
-static ssize_t esr_count_show(struct device *dev, struct device_attribute
-				 *attr, char *buf)
-{
-	return snprintf(buf, PAGE_SIZE, "%d\n", qg_esr_count);
-}
-
-static ssize_t esr_count_store(struct device *dev, struct device_attribute
-				  *attr, const char *buf, size_t count)
-{
-	int val;
-
-	if (kstrtos32(buf, 0, &val))
-		return -EINVAL;
-
-	qg_esr_count = val;
-
-	return count;
-}
-static DEVICE_ATTR_RW(esr_count);
-
-static struct attribute *qg_attrs[] = {
-	&dev_attr_esr_mod_count.attr,
-	&dev_attr_esr_count.attr,
-	&dev_attr_soc_interval_ms.attr,
-	&dev_attr_soc_cold_interval_ms.attr,
-	&dev_attr_maint_soc_update_ms.attr,
-	&dev_attr_fvss_delta_soc_interval_ms.attr,
-	&dev_attr_fvss_vbat_scaling.attr,
-	&dev_attr_qg_ss_feature.attr,
-	NULL,
-};
-ATTRIBUTE_GROUPS(qg);
+module_param_named(
+	esr_count, qg_esr_count, int, 0600
+);
 
 static int qg_process_rt_fifo(struct qpnp_qg *chip);
 static int qg_load_battery_profile(struct qpnp_qg *chip);
 
 static bool is_battery_present(struct qpnp_qg *chip)
 {
-	bool present = true;
 	u8 reg = 0;
 	int rc;
 
-	if (chip->qg_version == QG_LITE) {
-		rc = qg_read(chip, chip->qg_base + QG_STATUS2_REG, &reg, 1);
-		if (rc < 0)
-			pr_err("Failed to read battery presence, rc=%d\n", rc);
-		else
-			present = !(reg & BATTERY_MISSING_BIT);
-	} else {
-		rc = qg_read(chip, chip->qg_base + QG_STATUS1_REG, &reg, 1);
-		if (rc < 0)
-			pr_err("Failed to read battery presence, rc=%d\n", rc);
-		else
-			present = !!(reg & BATTERY_PRESENT_BIT);
-	}
+	rc = qg_read(chip, chip->qg_base + QG_STATUS1_REG, &reg, 1);
+	if (rc < 0)
+		pr_err("Failed to read battery presence, rc=%d\n", rc);
 
-	return present;
+	return !!(reg & BATTERY_PRESENT_BIT);
 }
 
 #define DEBUG_BATT_ID_LOW	6000
@@ -187,7 +140,7 @@ static int qg_update_fifo_length(struct qpnp_qg *chip, u8 length)
 	int rc;
 	u8 s3_entry_fifo_length = 0;
 
-	if (!length || length > chip->max_fifo_length) {
+	if (!length || length > 8) {
 		pr_err("Invalid FIFO length %d\n", length);
 		return -EINVAL;
 	}
@@ -257,6 +210,9 @@ static void qg_notify_charger(struct qpnp_qg *chip)
 	if (!chip->profile_loaded)
 		return;
 
+	/*
+	 * Don't set charger in qg, it should set by
+	 * google_charger
 	prop.intval = chip->bp.float_volt_uv;
 	rc = power_supply_set_property(chip->batt_psy,
 			POWER_SUPPLY_PROP_VOLTAGE_MAX, &prop);
@@ -276,6 +232,7 @@ static void qg_notify_charger(struct qpnp_qg *chip)
 	}
 
 	pr_debug("Notified charger on float voltage and FCC\n");
+	 */
 
 	rc = power_supply_get_property(chip->batt_psy,
 			POWER_SUPPLY_PROP_CHARGE_TERM_CURRENT, &prop);
@@ -291,7 +248,7 @@ static bool is_batt_available(struct qpnp_qg *chip)
 	if (chip->batt_psy)
 		return true;
 
-	chip->batt_psy = power_supply_get_by_name("battery");
+	chip->batt_psy = power_supply_get_by_name("sm7150_bms");
 	if (!chip->batt_psy)
 		return false;
 
@@ -305,7 +262,6 @@ static int qg_store_soc_params(struct qpnp_qg *chip)
 {
 	int rc, batt_temp = 0, i;
 	unsigned long rtc_sec = 0;
-	u32 flash_ocv = 0;
 
 	rc = get_rtc_time(&rtc_sec);
 	if (rc < 0)
@@ -324,12 +280,6 @@ static int qg_store_soc_params(struct qpnp_qg *chip)
 		qg_dbg(chip, QG_DEBUG_STATUS, "SDAM write param %d value=%d\n",
 					i, chip->sdam_data[i]);
 	}
-
-	/* store the SDAM OCV */
-	flash_ocv = chip->sdam_data[SDAM_OCV_UV] / 20000;
-	rc = qg_sdam_write(SDAM_FLASH_OCV, flash_ocv);
-	if (rc < 0)
-		pr_err("Failed to update flash-ocv rc=%d\n", rc);
 
 	return rc;
 }
@@ -449,7 +399,6 @@ static int qg_process_fifo(struct qpnp_qg *chip, u32 fifo_length)
 	u8 v_fifo[MAX_FIFO_LENGTH * 2], i_fifo[MAX_FIFO_LENGTH * 2];
 	u32 sample_interval = 0, sample_count = 0, fifo_v = 0, fifo_i = 0;
 	unsigned long rtc_sec = 0;
-	bool qg_v_mode = (chip->qg_mode == QG_V_MODE);
 
 	rc = get_rtc_time(&rtc_sec);
 	if (rc < 0)
@@ -508,8 +457,7 @@ static int qg_process_fifo(struct qpnp_qg *chip, u32 fifo_length)
 		fifo_v = v_fifo[i] | (v_fifo[i + 1] << 8);
 		fifo_i = i_fifo[i] | (i_fifo[i + 1] << 8);
 
-		if (fifo_v == FIFO_V_RESET_VAL ||
-			(fifo_i == FIFO_I_RESET_VAL && !qg_v_mode)) {
+		if (fifo_v == FIFO_V_RESET_VAL || fifo_i == FIFO_I_RESET_VAL) {
 			pr_err("Invalid FIFO data V_RAW=%x I_RAW=%x - FIFO rejected\n",
 						fifo_v, fifo_i);
 			return -EINVAL;
@@ -518,18 +466,33 @@ static int qg_process_fifo(struct qpnp_qg *chip, u32 fifo_length)
 		temp = sign_extend32(fifo_i, 15);
 
 		chip->kdata.fifo[j].v = V_RAW_TO_UV(fifo_v);
-		chip->kdata.fifo[j].i =
-				qg_v_mode ? 0 : qg_iraw_to_ua(chip, temp);
+		chip->kdata.fifo[j].i = qg_iraw_to_ua(chip, temp);
 		chip->kdata.fifo[j].interval = sample_interval;
 		chip->kdata.fifo[j].count = sample_count;
 
-		chip->last_fifo_v_uv = chip->kdata.fifo[j].v;
 		chip->last_fifo_i_ua = chip->kdata.fifo[j].i;
+
+		chip->fifo_count++;
+		/* sub the oldest fifo data */
+		chip->vbat_fifo_avg -=
+				chip->vbat_fifo_now[chip->fifo_count - 1];
+		chip->vbat_fifo_avg += chip->kdata.fifo[j].v;
+		chip->vbat_fifo_now[chip->fifo_count - 1] =
+				chip->kdata.fifo[j].v;
+		if ((chip->fifo_count == chip->dt.fvss_fifo_count) &&
+		    !chip->vbat_fifo_acc)
+			chip->vbat_fifo_acc = true;
+		if (chip->vbat_fifo_acc){
+			chip->last_fifo_v_uv =
+				 div_u64(chip->vbat_fifo_avg,
+					 chip->dt.fvss_fifo_count);
+			chip->fifo_count %= chip->dt.fvss_fifo_count;
+		}
 
 		qg_dbg(chip, QG_DEBUG_FIFO, "FIFO %d raw_v=%d uV=%d raw_i=%d uA=%d interval=%d count=%d\n",
 					j, fifo_v,
 					chip->kdata.fifo[j].v,
-					qg_v_mode ? 0 : fifo_i,
+					fifo_i,
 					(int)chip->kdata.fifo[j].i,
 					chip->kdata.fifo[j].interval,
 					chip->kdata.fifo[j].count);
@@ -547,7 +510,6 @@ static int qg_process_accumulator(struct qpnp_qg *chip)
 	u8 count, index = chip->kdata.fifo_length;
 	u64 acc_v = 0, acc_i = 0;
 	s64 temp = 0;
-	bool qg_v_mode = (chip->qg_mode == QG_V_MODE);
 
 	rc = qg_read(chip, chip->qg_base + QG_ACCUM_CNT_RT_REG,
 			&count, 1);
@@ -584,16 +546,28 @@ static int qg_process_accumulator(struct qpnp_qg *chip)
 	temp = sign_extend64(acc_i, 23);
 
 	chip->kdata.fifo[index].v = V_RAW_TO_UV(div_u64(acc_v, count));
-	chip->kdata.fifo[index].i = qg_v_mode ?
-				0 : qg_iraw_to_ua(chip, div_s64(temp, count));
+	chip->kdata.fifo[index].i = qg_iraw_to_ua(chip, div_s64(temp, count));
 	chip->kdata.fifo[index].interval = sample_interval;
 	chip->kdata.fifo[index].count = count;
 	chip->kdata.fifo_length++;
 	if (chip->kdata.fifo_length == MAX_FIFO_LENGTH)
 		chip->kdata.fifo_length = MAX_FIFO_LENGTH - 1;
 
-	chip->last_fifo_v_uv = chip->kdata.fifo[index].v;
 	chip->last_fifo_i_ua = chip->kdata.fifo[index].i;
+
+	chip->fifo_count++;
+	/* sub the oldest fifo data */
+	chip->vbat_fifo_avg -= chip->vbat_fifo_now[chip->fifo_count - 1];
+	chip->vbat_fifo_avg += chip->kdata.fifo[index].v;
+	chip->vbat_fifo_now[chip->fifo_count - 1] = chip->kdata.fifo[index].v;
+	if ((chip->fifo_count == chip->dt.fvss_fifo_count) &&
+	    !chip->vbat_fifo_acc)
+		chip->vbat_fifo_acc = true;
+	if (chip->vbat_fifo_acc){
+		chip->last_fifo_v_uv = div_u64(chip->vbat_fifo_avg,
+					       chip->dt.fvss_fifo_count);
+		chip->fifo_count %= chip->dt.fvss_fifo_count;
+	}
 
 	if (chip->kdata.fifo_length == 1)	/* Only accumulator data */
 		chip->kdata.seq_no = chip->seq_no++ % U32_MAX;
@@ -707,7 +681,7 @@ static int qg_vbat_low_wa(struct qpnp_qg *chip)
 	int rc, i, temp = 0;
 	u32 vbat_low_uv = 0;
 
-	if (chip->wa_flags & QG_VBAT_LOW_WA) {
+	if ((chip->wa_flags & QG_VBAT_LOW_WA) && chip->vbat_low) {
 		rc = qg_get_battery_temp(chip, &temp);
 		if (rc < 0) {
 			pr_err("Failed to read batt_temp rc=%d\n", rc);
@@ -717,19 +691,19 @@ static int qg_vbat_low_wa(struct qpnp_qg *chip)
 		vbat_low_uv = 1000 * ((temp < chip->dt.cold_temp_threshold) ?
 					chip->dt.vbatt_low_cold_mv :
 					chip->dt.vbatt_low_mv);
-
+		vbat_low_uv += VBAT_LOW_HYST_UV;
+		/*
+		 * PMI632 1.0 does not generate a falling VBAT_LOW IRQ.
+		 * To exit from VBAT_LOW config, check if any of the FIFO
+		 * averages is > vbat_low threshold and reconfigure the
+		 * FIFO length to normal.
+		 */
 		for (i = 0; i < chip->kdata.fifo_length; i++) {
-			if ((chip->kdata.fifo[i].v > (vbat_low_uv +
-					VBAT_LOW_HYST_UV)) && chip->vbat_low) {
+			if (chip->kdata.fifo[i].v > vbat_low_uv) {
 				chip->vbat_low = false;
-				pr_info("Exit VBAT_LOW vbat_avg=%duV vbat_low=%duV\n",
-					chip->kdata.fifo[i].v, vbat_low_uv);
-				break;
-			} else if ((chip->kdata.fifo[i].v < vbat_low_uv) &&
-							!chip->vbat_low) {
-				chip->vbat_low = true;
-				pr_info("Enter VBAT_LOW vbat_avg=%duV vbat_low=%duV\n",
-					chip->kdata.fifo[i].v, vbat_low_uv);
+				pr_info("Exit VBAT_LOW vbat_avg=%duV vbat_low=%duV updated fifo_length=%d\n",
+					chip->kdata.fifo[i].v, vbat_low_uv,
+					chip->dt.s2_fifo_length);
 				break;
 			}
 		}
@@ -781,9 +755,6 @@ static int qg_vbat_thresholds_config(struct qpnp_qg *chip)
 						vbat_mv, temp);
 
 config_vbat_low:
-	if (chip->qg_version == QG_LITE)
-		return 0;
-
 	vbat_mv = (temp < chip->dt.cold_temp_threshold) ?
 			chip->dt.vbatt_low_cold_mv :
 			chip->dt.vbatt_low_mv;
@@ -1020,7 +991,7 @@ static int qg_process_esr_data(struct qpnp_qg *chip)
 
 static int qg_esr_estimate(struct qpnp_qg *chip)
 {
-	int rc, i, ibat = 0, temp = 0;
+	int rc, i, ibat = 0;
 	u8 esr_done_count, reg0 = 0, reg1 = 0;
 	bool is_charging = false;
 
@@ -1045,17 +1016,6 @@ static int qg_esr_estimate(struct qpnp_qg *chip)
 	if (chip->charge_status != POWER_SUPPLY_STATUS_CHARGING &&
 			!chip->dt.esr_discharge_enable)
 		return 0;
-
-	/* Ignore ESR if battery-temp is below a threshold */
-	rc = qg_get_battery_temp(chip, &temp);
-	if (rc < 0)
-		return rc;
-	if (temp < chip->dt.esr_low_temp_threshold) {
-		qg_dbg(chip, QG_DEBUG_ESR,
-			"Battery temperature(%d) below threshold(%d) for ESR\n",
-				temp, chip->dt.esr_low_temp_threshold);
-		return 0;
-	}
 
 	if (chip->batt_soc != INT_MIN && (chip->batt_soc <
 					chip->dt.esr_disable_soc)) {
@@ -1211,17 +1171,15 @@ static void process_udata_work(struct work_struct *work)
 	if (chip->udata.param[QG_CC_SOC].valid)
 		chip->cc_soc = chip->udata.param[QG_CC_SOC].data;
 
+	if (chip->udata.param[QG_CHARGE_COUNTER].valid)
+		chip->charge_counter =
+				chip->udata.param[QG_CHARGE_COUNTER].data;
+
 	if (chip->udata.param[QG_BATT_SOC].valid)
 		chip->batt_soc = chip->udata.param[QG_BATT_SOC].data;
 
 	if (chip->udata.param[QG_FULL_SOC].valid)
 		chip->full_soc = chip->udata.param[QG_FULL_SOC].data;
-
-	if (chip->udata.param[QG_V_IBAT].valid)
-		chip->qg_v_ibat = chip->udata.param[QG_V_IBAT].data;
-
-	if (chip->udata.param[QG_CHARGE_COUNTER].valid)
-		chip->qg_charge_counter = chip->udata.param[QG_CHARGE_COUNTER].data;
 
 	if (chip->udata.param[QG_SOC].valid ||
 			chip->udata.param[QG_SYS_SOC].valid) {
@@ -1674,9 +1632,24 @@ static int qg_get_cc_soc(void *data, int *cc_soc)
 	}
 
 	if (chip->cc_soc == INT_MIN)
-		*cc_soc = -EINVAL;
-	else
-		*cc_soc = chip->cc_soc;
+		return -EINVAL;
+
+	*cc_soc = chip->cc_soc;
+
+	return 0;
+}
+
+static int qg_get_cc(void *data, int *cc)
+{
+	struct qpnp_qg *chip = data;
+
+	if (!chip)
+		return -ENODEV;
+
+	if (chip->charge_counter == INT_MIN)
+		return -EINVAL;
+
+	*cc = chip->charge_counter;
 
 	return 0;
 }
@@ -1793,6 +1766,25 @@ static int qg_get_battery_capacity_real(struct qpnp_qg *chip, int *soc)
 	*soc = chip->msoc;
 	mutex_unlock(&chip->soc_lock);
 
+	return 0;
+}
+
+static int qg_get_battery_capacity_raw(struct qpnp_qg *chip, int *soc)
+{
+	int rc, vbat_uv = 0;
+
+	rc = qg_get_vbat_avg(chip, &vbat_uv);
+	if (rc < 0 || vbat_uv <= (chip->dt.fvss_vbat_mv * 1000))
+		return -EINVAL;
+
+	mutex_lock(&chip->soc_lock);
+	if (chip->msoc != chip->catch_up_soc) {
+		mutex_unlock(&chip->soc_lock);
+		return -EINVAL;
+	}
+
+	*soc = (chip->sys_soc * 256) / 100;
+	mutex_unlock(&chip->soc_lock);
 	return 0;
 }
 
@@ -1930,9 +1922,6 @@ static int qg_get_ttf_param(void *data, enum ttf_param param, int *val)
 		break;
 	case TTF_CHG_STATUS:
 		*val = chip->charge_status;
-		break;
-	case TTF_CHG_DONE:
-		*val = chip->charge_done;
 		break;
 	default:
 		pr_err("Unsupported property %d\n", param);
@@ -2078,12 +2067,11 @@ static int qg_setprop_batt_age_level(struct qpnp_qg *chip, int batt_age_level)
 	/* Clear the learned capacity on loading a new profile */
 	rc = qg_sdam_multibyte_write(QG_SDAM_LEARNED_CAPACITY_OFFSET,
 						(u8 *)&data, 2);
-
 	if (rc < 0)
 		pr_err("Failed to clear SDAM learnt capacity rc=%d\n", rc);
 
 	qg_dbg(chip, QG_DEBUG_PROFILE, "Profile with batt_age_level = %d loaded\n",
-						chip->batt_age_level);
+							chip->batt_age_level);
 
 	return rc;
 }
@@ -2122,9 +2110,6 @@ static int qg_psy_set_property(struct power_supply *psy,
 		if (chip->sp)
 			soh_profile_update(chip->sp, chip->soh);
 		break;
-	case POWER_SUPPLY_PROP_CLEAR_SOH:
-		chip->first_profile_load = pval->intval;
-		break;
 	case POWER_SUPPLY_PROP_ESR_ACTUAL:
 		chip->esr_actual = pval->intval;
 		break;
@@ -2158,10 +2143,28 @@ static int qg_psy_get_property(struct power_supply *psy,
 		rc = qg_get_battery_capacity(chip, &pval->intval);
 		break;
 	case POWER_SUPPLY_PROP_CAPACITY_RAW:
-		pval->intval = chip->sys_soc;
+		/*
+		 * to be compatible with other fuel gauge
+		 * for google_battery supporting
+		 */
+		rc = qg_get_battery_capacity_raw(chip, &pval->intval);
+		if (rc < 0) {
+			rc = qg_get_battery_capacity(chip, (int *)&temp);
+			if (rc == 0)
+				pval->intval = (int)temp * 256;
+			else
+				pr_err("qg_get_battery_capacity() rc=%d\n",
+				       rc);
+		}
 		break;
 	case POWER_SUPPLY_PROP_REAL_CAPACITY:
 		rc = qg_get_battery_capacity_real(chip, &pval->intval);
+		break;
+	case POWER_SUPPLY_PROP_HEALTH:
+		if (chip->batt_psy)
+			rc = power_supply_get_property(chip->batt_psy,
+						       POWER_SUPPLY_PROP_HEALTH,
+						       pval);
 		break;
 	case POWER_SUPPLY_PROP_VOLTAGE_NOW:
 		rc = qg_get_battery_voltage(chip, &pval->intval);
@@ -2195,6 +2198,7 @@ static int qg_psy_get_property(struct power_supply *psy,
 	case POWER_SUPPLY_PROP_RESISTANCE_CAPACITIVE:
 		pval->intval = chip->dt.rbat_conn_mohm;
 		break;
+	case POWER_SUPPLY_PROP_SERIAL_NUMBER:
 	case POWER_SUPPLY_PROP_BATTERY_TYPE:
 		pval->strval = qg_get_battery_type(chip);
 		break;
@@ -2213,9 +2217,6 @@ static int qg_psy_get_property(struct power_supply *psy,
 	case POWER_SUPPLY_PROP_CHARGE_COUNTER:
 		rc = qg_get_charge_counter(chip, &pval->intval);
 		break;
-	case POWER_SUPPLY_PROP_CHARGE_COUNTER_SHADOW:
-		pval->intval = chip->qg_charge_counter;
-		break;
 	case POWER_SUPPLY_PROP_CHARGE_FULL:
 		if (!chip->dt.cl_disable && chip->dt.cl_feedback_on)
 			rc = qg_get_learned_capacity(chip, &temp);
@@ -2230,12 +2231,41 @@ static int qg_psy_get_property(struct power_supply *psy,
 			pval->intval = (int)temp;
 		break;
 	case POWER_SUPPLY_PROP_CYCLE_COUNTS:
-		rc = get_cycle_counts(chip->counter, &pval->strval);
-		if (rc < 0)
-			pval->strval = NULL;
+		if (chip->dt.qg_cycle_disable) {
+			u16 count[BUCKET_COUNT];
+
+			rc = qg_sdam_multibyte_read(QG_SDAM_CYCLE_COUNT_OFFSET,
+							(u8 *)count,
+							sizeof(count));
+			if (rc < 0) {
+				pval->strval = NULL;
+				pr_err("cycle read failed: %d\n", rc);
+				break;
+			}
+			gbms_cycle_count_cstr(chip->cycle_str,
+					      GBMS_CCBIN_CSTR_SIZE, count);
+			pval->strval = chip->cycle_str;
+		} else {
+			rc = get_cycle_counts(chip->counter, &pval->strval);
+			if (rc < 0)
+				pval->strval = NULL;
+		}
 		break;
 	case POWER_SUPPLY_PROP_CYCLE_COUNT:
-		rc = get_cycle_count(chip->counter, &pval->intval);
+		if (chip->dt.qg_cycle_disable) {
+			u16 count[BUCKET_COUNT];
+			int id;
+
+			rc = qg_sdam_multibyte_read(QG_SDAM_CYCLE_COUNT_OFFSET,
+							(u8 *)count,
+							sizeof(count));
+			if (rc < 0)
+				break;
+			for (id = 0; id < BUCKET_COUNT; id++)
+				temp += count[id];
+			pval->intval = temp / 100;
+		} else
+			rc = get_cycle_count(chip->counter, &pval->intval);
 		break;
 	case POWER_SUPPLY_PROP_TIME_TO_FULL_AVG:
 		rc = ttf_get_time_to_full(chip->ttf, &pval->intval);
@@ -2256,9 +2286,6 @@ static int qg_psy_get_property(struct power_supply *psy,
 		break;
 	case POWER_SUPPLY_PROP_SOH:
 		pval->intval = chip->soh;
-		break;
-	case POWER_SUPPLY_PROP_CLEAR_SOH:
-		pval->intval = chip->first_profile_load;
 		break;
 	case POWER_SUPPLY_PROP_CC_SOC:
 		rc = qg_get_cc_soc(chip, &pval->intval);
@@ -2281,8 +2308,36 @@ static int qg_psy_get_property(struct power_supply *psy,
 	case POWER_SUPPLY_PROP_BATT_AGE_LEVEL:
 		pval->intval = chip->batt_age_level;
 		break;
-	case POWER_SUPPLY_PROP_FG_TYPE:
-		pval->intval = chip->qg_mode;
+	case POWER_SUPPLY_PROP_PRESENT:
+		if (is_batt_available(chip))
+			rc = power_supply_get_property(chip->batt_psy,
+						      POWER_SUPPLY_PROP_PRESENT,
+						      pval);
+		else
+			pval->intval = 1;
+		break;
+	case POWER_SUPPLY_PROP_STATUS:
+		if (chip->battery_missing)
+			pval->intval = POWER_SUPPLY_STATUS_DISCHARGING;
+		else if (is_batt_available(chip))
+			rc = power_supply_get_property(chip->batt_psy,
+						       POWER_SUPPLY_PROP_STATUS,
+						       pval);
+		break;
+	case POWER_SUPPLY_PROP_VOLTAGE_FIFO:
+		pval->intval = chip->last_fifo_v_uv;
+		break;
+	case POWER_SUPPLY_PROP_CC_UAH:
+		rc = qg_get_cc(chip, &pval->intval);
+		break;
+	case POWER_SUPPLY_PROP_CUTOFF_SOC:
+		pval->intval = chip->cutoff_soc;
+		break;
+	case POWER_SUPPLY_PROP_SYS_SOC:
+		pval->intval = chip->sys_soc;
+		break;
+	case POWER_SUPPLY_PROP_BATT_SOC:
+		pval->intval = chip->batt_soc;
 		break;
 	default:
 		pr_debug("Unsupported property %d\n", psp);
@@ -2302,7 +2357,6 @@ static int qg_property_is_writeable(struct power_supply *psy,
 	case POWER_SUPPLY_PROP_SOH:
 	case POWER_SUPPLY_PROP_FG_RESET:
 	case POWER_SUPPLY_PROP_BATT_AGE_LEVEL:
-	case POWER_SUPPLY_PROP_CLEAR_SOH:
 		return 1;
 	default:
 		break;
@@ -2313,13 +2367,13 @@ static int qg_property_is_writeable(struct power_supply *psy,
 static enum power_supply_property qg_psy_props[] = {
 	POWER_SUPPLY_PROP_CAPACITY,
 	POWER_SUPPLY_PROP_CAPACITY_RAW,
+	POWER_SUPPLY_PROP_HEALTH,
 	POWER_SUPPLY_PROP_REAL_CAPACITY,
 	POWER_SUPPLY_PROP_TEMP,
 	POWER_SUPPLY_PROP_VOLTAGE_NOW,
 	POWER_SUPPLY_PROP_VOLTAGE_OCV,
 	POWER_SUPPLY_PROP_CURRENT_NOW,
 	POWER_SUPPLY_PROP_CHARGE_COUNTER,
-	POWER_SUPPLY_PROP_CHARGE_COUNTER_SHADOW,
 	POWER_SUPPLY_PROP_RESISTANCE,
 	POWER_SUPPLY_PROP_RESISTANCE_ID,
 	POWER_SUPPLY_PROP_RESISTANCE_NOW,
@@ -2341,16 +2395,21 @@ static enum power_supply_property qg_psy_props[] = {
 	POWER_SUPPLY_PROP_ESR_ACTUAL,
 	POWER_SUPPLY_PROP_ESR_NOMINAL,
 	POWER_SUPPLY_PROP_SOH,
-	POWER_SUPPLY_PROP_CLEAR_SOH,
-	POWER_SUPPLY_PROP_CC_SOC,
 	POWER_SUPPLY_PROP_FG_RESET,
+	POWER_SUPPLY_PROP_CC_SOC,
 	POWER_SUPPLY_PROP_VOLTAGE_AVG,
 	POWER_SUPPLY_PROP_CURRENT_AVG,
 	POWER_SUPPLY_PROP_POWER_AVG,
 	POWER_SUPPLY_PROP_POWER_NOW,
 	POWER_SUPPLY_PROP_SCALE_MODE_EN,
 	POWER_SUPPLY_PROP_BATT_AGE_LEVEL,
-	POWER_SUPPLY_PROP_FG_TYPE,
+	POWER_SUPPLY_PROP_PRESENT,
+	POWER_SUPPLY_PROP_STATUS,
+	POWER_SUPPLY_PROP_VOLTAGE_FIFO,
+	POWER_SUPPLY_PROP_CC_UAH,
+	POWER_SUPPLY_PROP_CUTOFF_SOC,
+	POWER_SUPPLY_PROP_SYS_SOC,
+	POWER_SUPPLY_PROP_BATT_SOC,
 };
 
 static const struct power_supply_desc qg_psy_desc = {
@@ -2479,15 +2538,13 @@ static int qg_parallel_status_update(struct qpnp_qg *chip)
 		"Parallel status changed Enabled=%d\n", parallel_enabled);
 
 	mutex_lock(&chip->data_lock);
+
 	/*
-	 * dt.qg_ext_sense = Uses external rsense, if defined do not
-	 *		     enable SMB sensing (for non-CP parallel charger).
-	 * dt.cp_iin_sns = Uses CP IIN_SNS, enable SMB sensing (for CP charger).
+	 * Parallel charger uses the same external sense, hence do not
+	 * enable SMB sensing if PMI632 is configured for external sense.
 	 */
-	if (is_cp_available(chip))
-		update_smb = chip->dt.use_cp_iin_sns ? true : false;
-	else if (is_parallel_available(chip))
-		update_smb = chip->dt.qg_ext_sense ? false : true;
+	if (!chip->dt.qg_ext_sense)
+		update_smb = true;
 
 	rc = process_rt_fifo_data(chip, update_smb);
 	if (rc < 0)
@@ -2647,6 +2704,14 @@ static void qg_sleep_exit_work(struct work_struct *work)
 	vote(chip->awake_votable, SLEEP_EXIT_VOTER, false, 0);
 }
 
+static void qg_temp_chk_work(struct work_struct *work)
+{
+	struct qpnp_qg *chip = container_of(work,
+			struct qpnp_qg, qg_temp_chk_work.work);
+
+	power_supply_changed(chip->qg_psy);
+}
+
 static void qg_status_change_work(struct work_struct *work)
 {
 	struct qpnp_qg *chip = container_of(work,
@@ -2736,10 +2801,10 @@ static int qg_notifier_cb(struct notifier_block *nb,
 		return NOTIFY_OK;
 
 	if ((strcmp(psy->desc->name, "battery") == 0)
+		|| (strcmp(psy->desc->name, "sm7150_bms") == 0)
 		|| (strcmp(psy->desc->name, "parallel") == 0)
 		|| (strcmp(psy->desc->name, "usb") == 0)
-		|| (strcmp(psy->desc->name, "dc") == 0)
-		|| (strcmp(psy->desc->name, "charge_pump_master") == 0)) {
+		|| (strcmp(psy->desc->name, "dc") == 0)) {
 		/*
 		 * We cannot vote for awake votable here as that takes
 		 * a mutex lock and this is executed in an atomic context.
@@ -2997,10 +3062,11 @@ static int get_batt_id_ohm(struct qpnp_qg *chip, u32 *batt_id_ohm)
 	return 0;
 }
 
+#define BATT_TYPE_UNKNOWN	"unknown"
 static int qg_load_battery_profile(struct qpnp_qg *chip)
 {
 	struct device_node *node = chip->dev->of_node;
-	struct device_node *profile_node;
+	struct device_node *profile_node = NULL;
 	int rc, tuple_len, len, i, avail_age_level = 0;
 
 	chip->batt_node = of_find_node_by_name(node, "qcom,battery-data");
@@ -3029,8 +3095,27 @@ static int qg_load_battery_profile(struct qpnp_qg *chip)
 			chip->batt_age_level = avail_age_level;
 		}
 	} else {
-		profile_node = of_batterydata_get_best_profile(chip->batt_node,
-				chip->batt_id_ohm / 1000, NULL);
+		char *batt_type;
+
+		batt_type = (chip->dt.batt_type_name == NULL) ?
+			    (char *)chip->batt_gpn :
+			    (char *)chip->dt.batt_type_name;
+
+		if (batt_type != NULL)
+			profile_node = of_batterydata_get_best_profile(
+						chip->batt_node,
+						chip->batt_id_ohm / 1000,
+						batt_type);
+
+		/* Loading the unknown profile
+		 * 1. if loading best profile by batt_type is fail
+		 * 2. if batt_type is NULL
+		 */
+		if (profile_node == NULL)
+			profile_node = of_batterydata_get_best_profile(
+						chip->batt_node,
+						chip->batt_id_ohm / 1000,
+						BATT_TYPE_UNKNOWN);
 	}
 
 	if (IS_ERR(profile_node)) {
@@ -3336,6 +3421,7 @@ use_pon_ocv:
 			pr_err("Failed to lookup CUTOFF_SOC@PON rc=%d\n", rc);
 			goto done;
 		}
+		chip->cutoff_soc = cutoff_soc;
 
 		if ((full_soc > cutoff_soc) && (pon_soc > cutoff_soc)) {
 			soc = DIV_ROUND_UP(((pon_soc - cutoff_soc) * 100),
@@ -3357,9 +3443,7 @@ done:
 		return rc;
 	}
 
-	if (chip->qg_mode == QG_V_I_MODE)
-		chip->cc_soc = soc_raw;
-	chip->sys_soc = soc_raw;
+	chip->cc_soc = chip->sys_soc = soc_raw;
 	chip->last_adj_ssoc = chip->catch_up_soc = chip->msoc = soc;
 	chip->kdata.param[QG_PON_OCV_UV].data = ocv_uv;
 	chip->kdata.param[QG_PON_OCV_UV].valid = true;
@@ -3401,14 +3485,6 @@ static int qg_set_wa_flags(struct qpnp_qg *chip)
 				QG_RECHARGE_SOC_WA;
 		qg_esr_mod_count = 10;
 		break;
-	case PM7250B_SUBTYPE:
-		qg_esr_mod_count = 10;
-		break;
-	case PM2250_SUBTYPE:
-		chip->wa_flags |= QG_CLK_ADJUST_WA |
-				QG_RECHARGE_SOC_WA |
-				QG_VBAT_LOW_WA;
-		break;
 	default:
 		pr_err("Unsupported PMIC subtype %d\n",
 			chip->pmic_rev_id->pmic_subtype);
@@ -3438,7 +3514,6 @@ static int qg_sanitize_sdam(struct qpnp_qg *chip)
 		rc = qg_sdam_write(SDAM_MAGIC, SDAM_MAGIC_NUMBER);
 		if (!rc)
 			qg_dbg(chip, QG_DEBUG_PON, "First boot. SDAM initilized\n");
-		chip->first_profile_load = true;
 	} else {
 		/* SDAM has invalid value */
 		rc = qg_sdam_clear();
@@ -3446,7 +3521,6 @@ static int qg_sanitize_sdam(struct qpnp_qg *chip)
 			pr_err("SDAM uninitialized, SDAM reset\n");
 			rc = qg_sdam_write(SDAM_MAGIC, SDAM_MAGIC_NUMBER);
 		}
-		chip->first_profile_load = true;
 	}
 
 	if (rc < 0)
@@ -3463,14 +3537,11 @@ static int qg_hw_init(struct qpnp_qg *chip)
 	int rc, temp;
 	u8 reg;
 
-	/* read STATUS2 register to clear its last state */
-	qg_read(chip, chip->qg_base + QG_STATUS2_REG, &reg, 1);
-
 	/* read the QG perph_subtype */
 	rc = qg_read(chip, chip->qg_base + PERPH_SUBTYPE_REG,
 					&chip->qg_subtype, 1);
 	if (rc < 0) {
-		pr_err("Failed to read QG subtype rc=%d\n", rc);
+		pr_err("Failed to read QG subtype rc=%d", rc);
 		return rc;
 	}
 
@@ -3478,24 +3549,6 @@ static int qg_hw_init(struct qpnp_qg *chip)
 		chip->max_fcc_limit_ma = IBAT_5A_FCC_MA;
 	else
 		chip->max_fcc_limit_ma = IBAT_10A_FCC_MA;
-
-	if (chip->qg_version == QG_LITE) {
-		rc = qg_read(chip, chip->qg_base + QG_MODE_CTL2_REG, &reg, 1);
-		if (rc < 0) {
-			pr_err("Failed to read QG mode rc=%d\n", rc);
-			return rc;
-		}
-		chip->qg_mode = (reg & VI_MODE_BIT) ? QG_V_I_MODE : QG_V_MODE;
-	} else {
-		chip->qg_mode = QG_V_I_MODE;
-	}
-
-	if (chip->qg_mode == QG_V_MODE) {
-		chip->dt.esr_disable = true;
-		chip->dt.cl_disable = true;
-		chip->dt.tcss_enable = false;
-		chip->dt.bass_enable = false;
-	}
 
 	rc = qg_set_wa_flags(chip);
 	if (rc < 0) {
@@ -3558,8 +3611,7 @@ done_fifo:
 	}
 	chip->last_fifo_update_time = ktime_get_boottime();
 
-	if (chip->dt.ocv_timer_expiry_min != -EINVAL &&
-				chip->qg_version != QG_LITE) {
+	if (chip->dt.ocv_timer_expiry_min != -EINVAL) {
 		if (chip->dt.ocv_timer_expiry_min < 2)
 			chip->dt.ocv_timer_expiry_min = 2;
 		else if (chip->dt.ocv_timer_expiry_min > 30)
@@ -3594,10 +3646,8 @@ done_fifo:
 	if (chip->dt.s3_entry_fifo_length != -EINVAL) {
 		if (chip->dt.s3_entry_fifo_length < 1)
 			chip->dt.s3_entry_fifo_length = 1;
-		else if (chip->dt.s3_entry_fifo_length >
-					chip->max_fifo_length)
-			chip->dt.s3_entry_fifo_length =
-					chip->max_fifo_length;
+		else if (chip->dt.s3_entry_fifo_length > 8)
+			chip->dt.s3_entry_fifo_length = 8;
 
 		reg = chip->dt.s3_entry_fifo_length - 1;
 		rc = qg_masked_write(chip,
@@ -3636,7 +3686,7 @@ done_fifo:
 				QG_S3_ENTRY_IBAT_THRESHOLD_REG,
 				&reg, 1);
 		if (rc < 0) {
-			pr_err("Failed to read S3-entry ibat-uA, rc=%d\n", rc);
+			pr_err("Failed to read S3-entry ibat-uA, rc=%d", rc);
 			return rc;
 		}
 		temp = reg * 610;
@@ -3677,14 +3727,12 @@ done_fifo:
 		return rc;
 	}
 
-	if (chip->qg_version != QG_LITE) {
-		/* disable S5 */
-		rc = qg_masked_write(chip, chip->qg_base +
-					QG_S5_OCV_VALIDATE_MEAS_CTL1_REG,
-					ALLOW_S5_BIT, 0);
-		if (rc < 0)
-			pr_err("Failed to disable S5 rc=%d\n", rc);
-	}
+	/* disable S5 */
+	rc = qg_masked_write(chip, chip->qg_base +
+				QG_S5_OCV_VALIDATE_MEAS_CTL1_REG,
+				ALLOW_S5_BIT, 0);
+	if (rc < 0)
+		pr_err("Failed to disable S5 rc=%d\n", rc);
 
 	/* change PON OCV time to 512ms */
 	rc = qg_masked_write(chip, chip->qg_base +
@@ -3734,6 +3782,7 @@ static int qg_soh_batt_profile_init(struct qpnp_qg *chip)
 
 static int qg_post_init(struct qpnp_qg *chip)
 {
+	u8 status = 0;
 	int rc = 0;
 
 	/* disable all IRQs if profile is not loaded */
@@ -3750,10 +3799,13 @@ static int qg_post_init(struct qpnp_qg *chip)
 	if (!chip->dt.esr_disable)
 		qg_retrieve_esr_params(chip);
 
-	/*soh based multi profile init */
+	/* read STATUS2 register to clear its last state */
+	qg_read(chip, chip->qg_base + QG_STATUS2_REG, &status, 1);
+
+	/*soh based battery profile init */
 	rc = qg_soh_batt_profile_init(chip);
 	if (rc < 0) {
-		pr_err("Failed to initialize battery based on soh rc=%d\n",
+		pr_err("Failed to initialize battery profile based on soh rc=%d\n",
 								rc);
 		return rc;
 	}
@@ -3824,16 +3876,12 @@ static int qg_request_irqs(struct qpnp_qg *chip)
 					    prop, name) {
 			rc = qg_request_interrupt(chip, child, name);
 			if (rc < 0)
-				goto out;
+				return rc;
 		}
 	}
 
 
 	return 0;
-
-out:
-	of_node_put(child);
-	return rc;
 }
 
 #define QG_TTF_ITERM_DELTA_MA		1
@@ -3844,6 +3892,12 @@ static int qg_alg_init(struct qpnp_qg *chip)
 	struct ttf *ttf;
 	struct device_node *node = chip->dev->of_node;
 	int rc;
+
+
+	chip->dt.qg_cycle_disable = of_property_read_bool(node,
+						"google,qg-cycle-disable");
+	if (chip->dt.qg_cycle_disable)
+		goto skip_counter;
 
 	counter = devm_kzalloc(chip->dev, sizeof(*counter), GFP_KERNEL);
 	if (!counter)
@@ -3864,6 +3918,7 @@ static int qg_alg_init(struct qpnp_qg *chip)
 
 	chip->counter = counter;
 
+skip_counter:
 	ttf = devm_kzalloc(chip->dev, sizeof(*ttf), GFP_KERNEL);
 	if (!ttf)
 		return -ENOMEM;
@@ -3920,31 +3975,12 @@ static int qg_alg_init(struct qpnp_qg *chip)
 	return 0;
 }
 
-#ifdef CONFIG_DEBUG_FS
-static void qg_create_debugfs(struct qpnp_qg *chip)
-{
-	struct dentry *entry;
-
-	chip->dfs_root = debugfs_create_dir("qgauge", NULL);
-	if (IS_ERR_OR_NULL(chip->dfs_root)) {
-		pr_err("Failed to create debugfs directory rc=%ld\n",
-				(long)chip->dfs_root);
-		return;
-	}
-
-	entry = debugfs_create_u32("debug_mask", 0600, chip->dfs_root,
-			&qg_debug_mask);
-	if (IS_ERR_OR_NULL(entry)) {
-		pr_err("Failed to create debug_mask rc=%ld\n", (long)entry);
-		debugfs_remove_recursive(chip->dfs_root);
-	}
-}
-#else
-static void qg_create_debugfs(struct qpnp_qg *chip)
-{
-}
-#endif
-
+#define DEFAULT_VBATT_EMPTY_MV		3200
+#define DEFAULT_VBATT_EMPTY_COLD_MV	3000
+#define DEFAULT_VBATT_CUTOFF_MV		3400
+#define DEFAULT_VBATT_LOW_MV		3500
+#define DEFAULT_VBATT_LOW_COLD_MV	3800
+#define DEFAULT_ITERM_MA		100
 #define DEFAULT_S2_FIFO_LENGTH		5
 #define DEFAULT_S2_VBAT_LOW_LENGTH	2
 #define DEFAULT_S2_ACC_LENGTH		128
@@ -3952,108 +3988,9 @@ static void qg_create_debugfs(struct qpnp_qg *chip)
 #define DEFAULT_SLEEP_S2_FIFO_LENGTH	8
 #define DEFAULT_SLEEP_S2_ACC_LENGTH	256
 #define DEFAULT_SLEEP_S2_ACC_INTVL_MS	200
-#define DEFAULT_FAST_CHG_S2_FIFO_LENGTH	1
-static int qg_parse_s2_dt(struct qpnp_qg *chip)
-{
-	int rc;
-	struct device_node *node = chip->dev->of_node;
-	u32 temp;
-
-	/* S2 state params */
-	rc = of_property_read_u32(node, "qcom,s2-fifo-length", &temp);
-	if (rc < 0)
-		chip->dt.s2_fifo_length = DEFAULT_S2_FIFO_LENGTH;
-	else
-		chip->dt.s2_fifo_length = temp;
-
-	if (chip->dt.s2_fifo_length > chip->max_fifo_length) {
-		pr_err("Invalid S2 fifo-length=%d max_length=%d\n",
-					chip->dt.s2_fifo_length,
-					chip->max_fifo_length);
-		return -EINVAL;
-	}
-
-	rc = of_property_read_u32(node, "qcom,s2-vbat-low-fifo-length", &temp);
-	if (rc < 0)
-		chip->dt.s2_vbat_low_fifo_length = DEFAULT_S2_VBAT_LOW_LENGTH;
-	else
-		chip->dt.s2_vbat_low_fifo_length = temp;
-
-	rc = of_property_read_u32(node, "qcom,s2-acc-length", &temp);
-	if (rc < 0)
-		chip->dt.s2_acc_length = DEFAULT_S2_ACC_LENGTH;
-	else
-		chip->dt.s2_acc_length = temp;
-
-	rc = of_property_read_u32(node, "qcom,s2-acc-interval-ms", &temp);
-	if (rc < 0)
-		chip->dt.s2_acc_intvl_ms = DEFAULT_S2_ACC_INTVL_MS;
-	else
-		chip->dt.s2_acc_intvl_ms = temp;
-
-	qg_dbg(chip, QG_DEBUG_PON, "DT: S2 FIFO length=%d low_vbat_length=%d acc_length=%d acc_interval=%d\n",
-		chip->dt.s2_fifo_length, chip->dt.s2_vbat_low_fifo_length,
-		chip->dt.s2_acc_length, chip->dt.s2_acc_intvl_ms);
-
-	if (of_property_read_bool(node, "qcom,qg-sleep-config")) {
-
-		chip->dt.qg_sleep_config = true;
-
-		rc = of_property_read_u32(node,
-				"qcom,sleep-s2-fifo-length", &temp);
-		if (rc < 0)
-			chip->dt.sleep_s2_fifo_length =
-					DEFAULT_SLEEP_S2_FIFO_LENGTH;
-		else
-			chip->dt.sleep_s2_fifo_length = temp;
-
-		if (chip->dt.s2_fifo_length > chip->max_fifo_length) {
-			pr_err("Invalid S2 sleep-fifo-length=%d max_length=%d\n",
-					chip->dt.sleep_s2_fifo_length,
-					chip->max_fifo_length);
-			return -EINVAL;
-		}
-
-		rc = of_property_read_u32(node,
-				"qcom,sleep-s2-acc-length", &temp);
-		if (rc < 0)
-			chip->dt.sleep_s2_acc_length =
-					DEFAULT_SLEEP_S2_ACC_LENGTH;
-		else
-			chip->dt.sleep_s2_acc_length = temp;
-
-		rc = of_property_read_u32(node,
-				"qcom,sleep-s2-acc-intvl-ms", &temp);
-		if (rc < 0)
-			chip->dt.sleep_s2_acc_intvl_ms =
-					DEFAULT_SLEEP_S2_ACC_INTVL_MS;
-		else
-			chip->dt.sleep_s2_acc_intvl_ms = temp;
-	}
-
-	if (of_property_read_bool(node, "qcom,qg-fast-chg-config")) {
-
-		chip->dt.qg_fast_chg_cfg = true;
-
-		rc = of_property_read_u32(node,
-				"qcom,fast-chg-s2-fifo-length", &temp);
-		if (rc < 0)
-			chip->dt.fast_chg_s2_fifo_length =
-					DEFAULT_FAST_CHG_S2_FIFO_LENGTH;
-		else
-			chip->dt.fast_chg_s2_fifo_length = temp;
-
-		if (chip->dt.fast_chg_s2_fifo_length > chip->max_fifo_length) {
-			pr_err("Invalid S2 fast-fifo-length=%d max_length=%d\n",
-					chip->dt.fast_chg_s2_fifo_length,
-					chip->max_fifo_length);
-			return -EINVAL;
-		}
-	}
-
-	return 0;
-}
-
+#define DEFAULT_DELTA_SOC		1
+#define DEFAULT_SHUTDOWN_SOC_SECS	360
+#define DEFAULT_COLD_TEMP_THRESHOLD	0
 #define DEFAULT_CL_MIN_START_SOC	10
 #define DEFAULT_CL_MAX_START_SOC	15
 #define DEFAULT_CL_MIN_TEMP_DECIDEGC	150
@@ -4064,96 +4001,6 @@ static int qg_parse_s2_dt(struct qpnp_qg *chip)
 #define DEFAULT_CL_MAX_LIM_DECIPERC	100
 #define DEFAULT_CL_DELTA_BATT_SOC	10
 #define DEFAULT_CL_WT_START_SOC		15
-static int qg_parse_cl_dt(struct qpnp_qg *chip)
-{
-	int rc;
-	struct device_node *node = chip->dev->of_node;
-	u32 temp;
-
-	if (chip->dt.cl_disable)
-		return 0;
-
-	chip->dt.cl_feedback_on = of_property_read_bool(node,
-					"qcom,cl-feedback-on");
-
-	rc = of_property_read_u32(node, "qcom,cl-min-start-soc", &temp);
-	if (rc < 0)
-		chip->cl->dt.min_start_soc = DEFAULT_CL_MIN_START_SOC;
-	else
-		chip->cl->dt.min_start_soc = temp;
-
-	rc = of_property_read_u32(node, "qcom,cl-max-start-soc", &temp);
-	if (rc < 0)
-		chip->cl->dt.max_start_soc = DEFAULT_CL_MAX_START_SOC;
-	else
-		chip->cl->dt.max_start_soc = temp;
-
-	rc = of_property_read_u32(node, "qcom,cl-min-temp", &temp);
-	if (rc < 0)
-		chip->cl->dt.min_temp = DEFAULT_CL_MIN_TEMP_DECIDEGC;
-	else
-		chip->cl->dt.min_temp = temp;
-
-	rc = of_property_read_u32(node, "qcom,cl-max-temp", &temp);
-	if (rc < 0)
-		chip->cl->dt.max_temp = DEFAULT_CL_MAX_TEMP_DECIDEGC;
-	else
-		chip->cl->dt.max_temp = temp;
-
-	rc = of_property_read_u32(node, "qcom,cl-max-increment", &temp);
-	if (rc < 0)
-		chip->cl->dt.max_cap_inc = DEFAULT_CL_MAX_INC_DECIPERC;
-	else
-		chip->cl->dt.max_cap_inc = temp;
-
-	rc = of_property_read_u32(node, "qcom,cl-max-decrement", &temp);
-	if (rc < 0)
-		chip->cl->dt.max_cap_dec = DEFAULT_CL_MAX_DEC_DECIPERC;
-	else
-		chip->cl->dt.max_cap_dec = temp;
-
-	rc = of_property_read_u32(node, "qcom,cl-min-limit", &temp);
-	if (rc < 0)
-		chip->cl->dt.min_cap_limit =
-					DEFAULT_CL_MIN_LIM_DECIPERC;
-	else
-		chip->cl->dt.min_cap_limit = temp;
-
-	rc = of_property_read_u32(node, "qcom,cl-max-limit", &temp);
-	if (rc < 0)
-		chip->cl->dt.max_cap_limit =
-					DEFAULT_CL_MAX_LIM_DECIPERC;
-	else
-		chip->cl->dt.max_cap_limit = temp;
-
-	chip->cl->dt.min_delta_batt_soc = DEFAULT_CL_DELTA_BATT_SOC;
-	/* read from DT property and update, if value exists */
-	of_property_read_u32(node, "qcom,cl-min-delta-batt-soc",
-				&chip->cl->dt.min_delta_batt_soc);
-
-	if (of_property_read_bool(node, "qcom,cl-wt-enable")) {
-		chip->cl->dt.cl_wt_enable = true;
-		chip->cl->dt.min_start_soc = DEFAULT_CL_WT_START_SOC;
-		chip->cl->dt.max_start_soc = -EINVAL;
-	}
-
-	qg_dbg(chip, QG_DEBUG_PON, "DT: cl_min_start_soc=%d cl_max_start_soc=%d cl_min_temp=%d cl_max_temp=%d chip->cl->dt.cl_wt_enable=%d\n",
-		chip->cl->dt.min_start_soc, chip->cl->dt.max_start_soc,
-		chip->cl->dt.min_temp, chip->cl->dt.max_temp,
-		chip->cl->dt.cl_wt_enable);
-
-	return 0;
-}
-
-#define DEFAULT_VBATT_EMPTY_MV		3200
-#define DEFAULT_VBATT_EMPTY_COLD_MV	3000
-#define DEFAULT_VBATT_CUTOFF_MV		3400
-#define DEFAULT_VBATT_LOW_MV		3500
-#define DEFAULT_VBATT_LOW_COLD_MV	3800
-#define DEFAULT_ITERM_MA		100
-#define DEFAULT_DELTA_SOC		1
-#define DEFAULT_SHUTDOWN_SOC_SECS	360
-#define DEFAULT_COLD_TEMP_THRESHOLD	0
 #define DEFAULT_SHUTDOWN_TEMP_DIFF	60	/* 6 degC */
 #define DEFAULT_ESR_QUAL_CURRENT_UA	130000
 #define DEFAULT_ESR_QUAL_VBAT_UV	7000
@@ -4161,9 +4008,11 @@ static int qg_parse_cl_dt(struct qpnp_qg *chip)
 #define ESR_CHG_MIN_IBAT_UA		(-450000)
 #define DEFAULT_SLEEP_TIME_SECS		1800 /* 30 mins */
 #define DEFAULT_SYS_MIN_VOLT_MV		2800
+#define DEFAULT_FAST_CHG_S2_FIFO_LENGTH	1
 #define DEFAULT_FVSS_VBAT_MV		3500
+#define DEFAULT_FVSS_FIFO_COUNT		1
+#define DEFAULT_FVSS_INTERVAL_MS	10000
 #define DEFAULT_TCSS_ENTRY_SOC		90
-#define DEFAULT_ESR_LOW_TEMP_THRESHOLD	100 /* 10 deg */
 static int qg_parse_dt(struct qpnp_qg *chip)
 {
 	int rc = 0;
@@ -4202,13 +4051,13 @@ static int qg_parse_dt(struct qpnp_qg *chip)
 		rc = of_property_read_u32(child, "reg", &base);
 		if (rc < 0) {
 			pr_err("Failed to read base address, rc=%d\n", rc);
-			goto out;
+			return rc;
 		}
 
 		rc = qg_read(chip, base + PERPH_TYPE_REG, &type, 1);
 		if (rc < 0) {
 			pr_err("Failed to read type, rc=%d\n", rc);
-			goto out;
+			return rc;
 		}
 
 		switch (type) {
@@ -4225,13 +4074,34 @@ static int qg_parse_dt(struct qpnp_qg *chip)
 		return -EINVAL;
 	}
 
-	rc = qg_parse_s2_dt(chip);
+	/* S2 state params */
+	rc = of_property_read_u32(node, "qcom,s2-fifo-length", &temp);
 	if (rc < 0)
-		pr_err("Failed to parse S2 DT params rc=%d\n", rc);
+		chip->dt.s2_fifo_length = DEFAULT_S2_FIFO_LENGTH;
+	else
+		chip->dt.s2_fifo_length = temp;
 
-	rc = qg_parse_cl_dt(chip);
+	rc = of_property_read_u32(node, "qcom,s2-vbat-low-fifo-length", &temp);
 	if (rc < 0)
-		pr_err("Failed to parse CL parameters rc=%d\n", rc);
+		chip->dt.s2_vbat_low_fifo_length = DEFAULT_S2_VBAT_LOW_LENGTH;
+	else
+		chip->dt.s2_vbat_low_fifo_length = temp;
+
+	rc = of_property_read_u32(node, "qcom,s2-acc-length", &temp);
+	if (rc < 0)
+		chip->dt.s2_acc_length = DEFAULT_S2_ACC_LENGTH;
+	else
+		chip->dt.s2_acc_length = temp;
+
+	rc = of_property_read_u32(node, "qcom,s2-acc-interval-ms", &temp);
+	if (rc < 0)
+		chip->dt.s2_acc_intvl_ms = DEFAULT_S2_ACC_INTVL_MS;
+	else
+		chip->dt.s2_acc_intvl_ms = temp;
+
+	qg_dbg(chip, QG_DEBUG_PON, "DT: S2 FIFO length=%d low_vbat_length=%d acc_length=%d acc_interval=%d\n",
+		chip->dt.s2_fifo_length, chip->dt.s2_vbat_low_fifo_length,
+		chip->dt.s2_acc_length, chip->dt.s2_acc_intvl_ms);
 
 	/* OCV params */
 	rc = of_property_read_u32(node, "qcom,ocv-timer-expiry-min", &temp);
@@ -4340,7 +4210,7 @@ static int qg_parse_dt(struct qpnp_qg *chip)
 	if (rc < 0)
 		chip->dt.rbat_conn_mohm = 0;
 	else
-		chip->dt.rbat_conn_mohm = (int)temp;
+		chip->dt.rbat_conn_mohm = temp;
 
 	/* esr */
 	chip->dt.esr_disable = of_property_read_bool(node,
@@ -4373,14 +4243,7 @@ static int qg_parse_dt(struct qpnp_qg *chip)
 	else
 		chip->dt.esr_min_ibat_ua = (int)temp;
 
-	rc = of_property_read_u32(node, "qcom,esr-low-temp-threshold", &temp);
-	if (rc < 0)
-		chip->dt.esr_low_temp_threshold =
-					DEFAULT_ESR_LOW_TEMP_THRESHOLD;
-	else
-		chip->dt.esr_low_temp_threshold = (int)temp;
-
-	rc = of_property_read_u32(node, "qcom,shutdown-soc-threshold", &temp);
+	rc = of_property_read_u32(node, "qcom,shutdown_soc_threshold", &temp);
 	if (rc < 0)
 		chip->dt.shutdown_soc_threshold = -EINVAL;
 	else
@@ -4392,10 +4255,49 @@ static int qg_parse_dt(struct qpnp_qg *chip)
 	else
 		chip->dt.sys_min_volt_mv = temp;
 
-	chip->dt.qg_ext_sense = of_property_read_bool(node, "qcom,qg-ext-sns");
+	if (of_property_read_bool(node, "qcom,qg-sleep-config")) {
 
-	chip->dt.use_cp_iin_sns = of_property_read_bool(node,
-							"qcom,use-cp-iin-sns");
+		chip->dt.qg_sleep_config = true;
+
+		rc = of_property_read_u32(node,
+				"qcom,sleep-s2-fifo-length", &temp);
+		if (rc < 0)
+			chip->dt.sleep_s2_fifo_length =
+					DEFAULT_SLEEP_S2_FIFO_LENGTH;
+		else
+			chip->dt.sleep_s2_fifo_length = temp;
+
+		rc = of_property_read_u32(node,
+				"qcom,sleep-s2-acc-length", &temp);
+		if (rc < 0)
+			chip->dt.sleep_s2_acc_length =
+					DEFAULT_SLEEP_S2_ACC_LENGTH;
+		else
+			chip->dt.sleep_s2_acc_length = temp;
+
+		rc = of_property_read_u32(node,
+				"qcom,sleep-s2-acc-intvl-ms", &temp);
+		if (rc < 0)
+			chip->dt.sleep_s2_acc_intvl_ms =
+					DEFAULT_SLEEP_S2_ACC_INTVL_MS;
+		else
+			chip->dt.sleep_s2_acc_intvl_ms = temp;
+	}
+
+	if (of_property_read_bool(node, "qcom,qg-fast-chg-config")) {
+
+		chip->dt.qg_fast_chg_cfg = true;
+
+		rc = of_property_read_u32(node,
+				"qcom,fast-chg-s2-fifo-length", &temp);
+		if (rc < 0)
+			chip->dt.fast_chg_s2_fifo_length =
+					DEFAULT_FAST_CHG_S2_FIFO_LENGTH;
+		else
+			chip->dt.fast_chg_s2_fifo_length = temp;
+	}
+
+	chip->dt.qg_ext_sense = of_property_read_bool(node, "qcom,qg-ext-sns");
 
 	chip->dt.use_s7_ocv = of_property_read_bool(node, "qcom,qg-use-s7-ocv");
 
@@ -4415,6 +4317,20 @@ static int qg_parse_dt(struct qpnp_qg *chip)
 			chip->dt.fvss_vbat_mv = DEFAULT_FVSS_VBAT_MV;
 		else
 			chip->dt.fvss_vbat_mv = temp;
+
+		rc = of_property_read_u32(node,
+				"qcom,fvss-fifo-count", &temp);
+		if (rc < 0)
+			chip->dt.fvss_fifo_count = DEFAULT_FVSS_FIFO_COUNT;
+		else
+			chip->dt.fvss_fifo_count = temp;
+
+		rc = of_property_read_u32(node,
+				"google,fvss-interval-ms", &temp);
+		if (rc < 0)
+			chip->dt.fvss_interval_ms = DEFAULT_FVSS_INTERVAL_MS;
+		else
+			chip->dt.fvss_interval_ms = temp;
 	}
 
 	if (of_property_read_bool(node, "qcom,tcss-enable")) {
@@ -4434,15 +4350,91 @@ static int qg_parse_dt(struct qpnp_qg *chip)
 	chip->dt.multi_profile_load = of_property_read_bool(node,
 					"qcom,multi-profile-load");
 
+	(void)of_property_read_string(node, "google,batt_type_name",
+				&chip->dt.batt_type_name);
+
+	/* Capacity learning params*/
+	if (!chip->dt.cl_disable) {
+		chip->dt.cl_feedback_on = of_property_read_bool(node,
+						"qcom,cl-feedback-on");
+
+		rc = of_property_read_u32(node, "qcom,cl-min-start-soc", &temp);
+		if (rc < 0)
+			chip->cl->dt.min_start_soc = DEFAULT_CL_MIN_START_SOC;
+		else
+			chip->cl->dt.min_start_soc = temp;
+
+		rc = of_property_read_u32(node, "qcom,cl-max-start-soc", &temp);
+		if (rc < 0)
+			chip->cl->dt.max_start_soc = DEFAULT_CL_MAX_START_SOC;
+		else
+			chip->cl->dt.max_start_soc = temp;
+
+		rc = of_property_read_u32(node, "qcom,cl-min-temp", &temp);
+		if (rc < 0)
+			chip->cl->dt.min_temp = DEFAULT_CL_MIN_TEMP_DECIDEGC;
+		else
+			chip->cl->dt.min_temp = temp;
+
+		rc = of_property_read_u32(node, "qcom,cl-max-temp", &temp);
+		if (rc < 0)
+			chip->cl->dt.max_temp = DEFAULT_CL_MAX_TEMP_DECIDEGC;
+		else
+			chip->cl->dt.max_temp = temp;
+
+		rc = of_property_read_u32(node, "qcom,cl-max-increment", &temp);
+		if (rc < 0)
+			chip->cl->dt.max_cap_inc = DEFAULT_CL_MAX_INC_DECIPERC;
+		else
+			chip->cl->dt.max_cap_inc = temp;
+
+		rc = of_property_read_u32(node, "qcom,cl-max-decrement", &temp);
+		if (rc < 0)
+			chip->cl->dt.max_cap_dec = DEFAULT_CL_MAX_DEC_DECIPERC;
+		else
+			chip->cl->dt.max_cap_dec = temp;
+
+		rc = of_property_read_u32(node, "qcom,cl-min-limit", &temp);
+		if (rc < 0)
+			chip->cl->dt.min_cap_limit =
+						DEFAULT_CL_MIN_LIM_DECIPERC;
+		else
+			chip->cl->dt.min_cap_limit = temp;
+
+		rc = of_property_read_u32(node, "qcom,cl-max-limit", &temp);
+		if (rc < 0)
+			chip->cl->dt.max_cap_limit =
+						DEFAULT_CL_MAX_LIM_DECIPERC;
+		else
+			chip->cl->dt.max_cap_limit = temp;
+
+		rc = of_property_read_u32(node, "google,cl-degrade", &temp);
+		if (rc < 0)
+			chip->cl->dt.cap_degrade = 0;
+		else
+			chip->cl->dt.cap_degrade = temp;
+
+		chip->cl->dt.min_delta_batt_soc = DEFAULT_CL_DELTA_BATT_SOC;
+		/* read from DT property and update, if value exists */
+		of_property_read_u32(node, "qcom,cl-min-delta-batt-soc",
+					&chip->cl->dt.min_delta_batt_soc);
+
+		if (of_property_read_bool(node, "qcom,cl-wt-enable")) {
+			chip->cl->dt.cl_wt_enable = true;
+			chip->cl->dt.min_start_soc = -EINVAL;
+			chip->cl->dt.max_start_soc = -EINVAL;
+		}
+
+		qg_dbg(chip, QG_DEBUG_PON, "DT: cl_min_start_soc=%d cl_max_start_soc=%d cl_min_temp=%d cl_max_temp=%d\n",
+			chip->cl->dt.min_start_soc, chip->cl->dt.max_start_soc,
+			chip->cl->dt.min_temp, chip->cl->dt.max_temp);
+	}
+
 	qg_dbg(chip, QG_DEBUG_PON, "DT: vbatt_empty_mv=%dmV vbatt_low_mv=%dmV delta_soc=%d ext-sns=%d\n",
 			chip->dt.vbatt_empty_mv, chip->dt.vbatt_low_mv,
 			chip->dt.delta_soc, chip->dt.qg_ext_sense);
 
 	return 0;
-
-out:
-	of_node_put(child);
-	return rc;
 }
 
 static int process_suspend(struct qpnp_qg *chip)
@@ -4456,6 +4448,7 @@ static int process_suspend(struct qpnp_qg *chip)
 		return 0;
 
 	cancel_delayed_work_sync(&chip->ttf->ttf_work);
+	cancel_delayed_work_sync(&chip->qg_temp_chk_work);
 
 	chip->suspend_data = false;
 
@@ -4488,7 +4481,6 @@ static int process_suspend(struct qpnp_qg *chip)
 		return rc;
 	}
 	sleep_fifo_length &= SLEEP_IBAT_QUALIFIED_LENGTH_MASK;
-	sleep_fifo_length++;
 
 	if (chip->dt.qg_sleep_config) {
 		qg_dbg(chip, QG_DEBUG_STATUS, "Suspend: Forcing S2_SLEEP\n");
@@ -4683,12 +4675,144 @@ static int qpnp_qg_resume(struct device *dev)
 	return 0;
 }
 
+#if IS_ENABLED(CONFIG_GOOGLE_BMS)
+#define MAX_DEFER_CNT	10
+static int qg_get_batt_type(struct qpnp_qg *chip)
+{
+	static int defer_cnt;
+	bool defer;
+	int rc = 0;
+
+	chip->batt_gpn = kzalloc(GBMS_BGPN_LEN + 1, GFP_KERNEL);
+
+	if (chip->batt_gpn == NULL) {
+		pr_err("Failed to get battery type, rc=%d\n", rc);
+		return 0;
+	}
+
+	*((char *)chip->batt_gpn + GBMS_BGPN_LEN) = '\0';
+
+	rc = gbms_storage_read(GBMS_TAG_BGPN, (void *)chip->batt_gpn,
+			       GBMS_BGPN_LEN);
+
+	if (rc < 0) {
+		kfree(chip->batt_gpn);
+		chip->batt_gpn = NULL;
+	}
+
+	defer = (rc == -EPROBE_DEFER) ||
+		(rc == -EINVAL);
+
+	if (defer) {
+		defer_cnt++;
+
+		if (defer_cnt <= MAX_DEFER_CNT)
+			return -EPROBE_DEFER;
+	}
+
+	pr_info("eeprom ID=%s, len=%d, defer_cnt=%d\n",
+		chip->batt_gpn, rc, defer_cnt);
+
+	return 0;
+}
+
+static int qg_storage_iter(int index, gbms_tag_t *tag, void *ptr)
+{
+	static gbms_tag_t keys[] = { GBMS_TAG_BCNT };
+	const int count = ARRAY_SIZE(keys);
+
+	if (index >= 0 && index < count)
+		*tag = keys[index];
+	else
+		return -ENOENT;
+
+	return 0;
+}
+
+static int qg_storage_read(gbms_tag_t tag, void *buff, size_t size,
+			   void *ptr)
+{
+	int ret;
+	int offset = 0;
+
+	switch (tag) {
+	case GBMS_TAG_BCNT:
+		if (size != (BUCKET_COUNT * 2)) {
+			pr_err("BCNT read error size %d/%d",
+					(BUCKET_COUNT * 2), size);
+			return -ERANGE;
+		}
+
+		offset = QG_SDAM_CYCLE_COUNT_OFFSET;
+		break;
+	default:
+		ret = -ENOENT;
+		break;
+	}
+
+	if (offset)
+		ret = qg_sdam_multibyte_read(offset, (u8 *)buff,
+					     BUCKET_COUNT * 2);
+	if (ret < 0) {
+		pr_err("failed to read cycle counts rc=%d\n", ret);
+		return ret;
+	}
+	return ret;
+}
+
+static int qg_storage_write(gbms_tag_t tag, const void *buff, size_t size,
+				  void *ptr)
+{
+	int ret;
+	int offset = 0;
+
+	switch (tag) {
+	case GBMS_TAG_BCNT:
+		if (size != (BUCKET_COUNT * 2)) {
+			pr_err("BCNT write error size %d/%d",
+					(BUCKET_COUNT * 2), size);
+			return -ERANGE;
+		}
+
+		offset = QG_SDAM_CYCLE_COUNT_OFFSET;
+		break;
+	default:
+		ret = -ENOENT;
+		break;
+	}
+
+	if (offset)
+		ret = qg_sdam_multibyte_write(offset, (u8 *)buff,
+					      BUCKET_COUNT * 2);
+	if (ret < 0) {
+		pr_err("failed to write cycle counts rc=%d\n", ret);
+		return ret;
+	}
+	return ret;
+}
+
+static struct gbms_storage_desc qg_storage_dsc = {
+	.iter = qg_storage_iter,
+	.read = qg_storage_read,
+	.write = qg_storage_write,
+};
+#endif /* CONFIG_GOOGLE_BMS */
+
 static const struct dev_pm_ops qpnp_qg_pm_ops = {
 	.suspend_noirq	= qpnp_qg_suspend_noirq,
 	.resume_noirq	= qpnp_qg_resume_noirq,
 	.suspend	= qpnp_qg_suspend,
 	.resume		= qpnp_qg_resume,
 };
+
+extern char boot_mode_string[64];
+bool is_charger_bootmode(void)
+{
+	if (!strncmp(boot_mode_string, "charger", sizeof(boot_mode_string)))
+		return true;
+
+	return false;
+}
 
 static int qpnp_qg_probe(struct platform_device *pdev)
 {
@@ -4698,6 +4822,15 @@ static int qpnp_qg_probe(struct platform_device *pdev)
 	chip = devm_kzalloc(&pdev->dev, sizeof(*chip), GFP_KERNEL);
 	if (!chip)
 		return -ENOMEM;
+
+#if IS_ENABLED(CONFIG_GOOGLE_BMS)
+	rc = qg_get_batt_type(chip);
+	if (rc < 0) {
+		pr_err("Failed to get battery type, rc=%d\n", rc);
+		devm_kfree(&pdev->dev, chip);
+		return rc;
+	}
+#endif /* CONFIG_GOOGLE_BMS */
 
 	chip->regmap = dev_get_regmap(pdev->dev.parent, NULL);
 	if (!chip->regmap) {
@@ -4730,6 +4863,7 @@ static int qpnp_qg_probe(struct platform_device *pdev)
 	INIT_WORK(&chip->udata_work, process_udata_work);
 	INIT_WORK(&chip->qg_status_change_work, qg_status_change_work);
 	INIT_DELAYED_WORK(&chip->qg_sleep_exit_work, qg_sleep_exit_work);
+	INIT_DELAYED_WORK(&chip->qg_temp_chk_work, qg_temp_chk_work);
 	mutex_init(&chip->bus_lock);
 	mutex_init(&chip->soc_lock);
 	mutex_init(&chip->data_lock);
@@ -4738,26 +4872,18 @@ static int qpnp_qg_probe(struct platform_device *pdev)
 	chip->batt_soc = INT_MIN;
 	chip->cc_soc = INT_MIN;
 	chip->sys_soc = INT_MIN;
+	chip->cutoff_soc = INT_MIN;
 	chip->full_soc = QG_SOC_FULL;
 	chip->chg_iterm_ma = INT_MIN;
 	chip->soh = -EINVAL;
 	chip->esr_actual = -EINVAL;
 	chip->esr_nominal = -EINVAL;
 	chip->batt_age_level = -EINVAL;
-	chip->qg_charge_counter = -EINVAL;
-
-	chip->qg_version = (enum qg_version)of_device_get_match_data(&pdev->dev);
-
-	switch (chip->qg_version) {
-	case QG_LITE:
-		chip->max_fifo_length = 5;
-		break;
-	default:
-		chip->max_fifo_length = 8;
-		break;
-	}
-
-	qg_create_debugfs(chip);
+	chip->vbat_fifo_avg = 0;
+	chip->fifo_count = 0;
+	chip->last_fifo_v_uv = 0;
+	chip->vbat_fifo_acc = false;
+	wakeup_source_init(&chip->qg_wakelock, "google-qg");
 
 	rc = qg_alg_init(chip);
 	if (rc < 0) {
@@ -4824,10 +4950,14 @@ static int qpnp_qg_probe(struct platform_device *pdev)
 				}
 			}
 		}
-		rc = restore_cycle_count(chip->counter);
-		if (rc < 0) {
-			pr_err("Error in restoring cycle_count, rc=%d\n", rc);
-			return rc;
+
+		if (!chip->dt.qg_cycle_disable) {
+			rc = restore_cycle_count(chip->counter);
+			if (rc < 0) {
+				pr_err("Error restoring cycle_count, rc=%d\n",
+						rc);
+				return rc;
+			}
 		}
 		schedule_delayed_work(&chip->ttf->ttf_work, 10000);
 	}
@@ -4889,18 +5019,22 @@ static int qpnp_qg_probe(struct platform_device *pdev)
 		goto fail_votable;
 	}
 
-	rc = sysfs_create_groups(&chip->dev->kobj, qg_groups);
+#if IS_ENABLED(CONFIG_GOOGLE_BMS)
+	rc = gbms_storage_register(&qg_storage_dsc, "qg", chip);
 	if (rc < 0) {
-		pr_err("Failed to create sysfs files rc=%d\n", rc);
+		pr_err("Failed in qg_storage_register rc=%d\n", rc);
 		goto fail_votable;
 	}
+#endif
 
 	qg_get_battery_capacity(chip, &soc);
 
-	pr_info("QG initialized! battery_profile=%s SOC=%d QG_subtype=%d QG_version=%s QG_mode=%s\n",
-			qg_get_battery_type(chip), soc, chip->qg_subtype,
-			(chip->qg_version == QG_LITE) ? "QG_LITE" : "QG_PMIC5",
-			(chip->qg_mode == QG_V_I_MODE) ? "QG_V_I" : "QG_V");
+	/*FIXME: need to fix bootmode value problem with b/148833549*/
+	chip->is_charger_mode = is_charger_bootmode();
+
+	pr_info("QG initialized! battery_profile=%s SOC=%d QG_subtype=%d charger_mode=%d\n",
+		qg_get_battery_type(chip), soc, chip->qg_subtype,
+		chip->is_charger_mode);
 
 	return rc;
 
@@ -4921,16 +5055,16 @@ static int qpnp_qg_remove(struct platform_device *pdev)
 	qg_soc_exit(chip);
 
 	cancel_delayed_work_sync(&chip->qg_sleep_exit_work);
+	cancel_delayed_work_sync(&chip->qg_temp_chk_work);
 	cancel_work_sync(&chip->udata_work);
 	cancel_work_sync(&chip->qg_status_change_work);
-	sysfs_remove_groups(&chip->dev->kobj, qg_groups);
-	debugfs_remove_recursive(chip->dfs_root);
 	device_destroy(chip->qg_class, chip->dev_no);
 	cdev_del(&chip->qg_cdev);
 	unregister_chrdev_region(chip->dev_no, 1);
 	mutex_destroy(&chip->bus_lock);
 	mutex_destroy(&chip->data_lock);
 	mutex_destroy(&chip->soc_lock);
+	wakeup_source_trash(&chip->qg_wakelock);
 	if (chip->awake_votable)
 		destroy_votable(chip->awake_votable);
 
@@ -4955,14 +5089,14 @@ static void qpnp_qg_shutdown(struct platform_device *pdev)
 }
 
 static const struct of_device_id match_table[] = {
-	{ .compatible = "qcom,qpnp-qg", .data = (void *)QG_PMIC5, },
-	{ .compatible = "qcom,qpnp-qg-lite", .data = (void *)QG_LITE, },
+	{ .compatible = "qcom,qpnp-qg", },
 	{ },
 };
 
 static struct platform_driver qpnp_qg_driver = {
 	.driver		= {
 		.name		= "qcom,qpnp-qg",
+		.owner		= THIS_MODULE,
 		.of_match_table	= match_table,
 		.pm		= &qpnp_qg_pm_ops,
 	},

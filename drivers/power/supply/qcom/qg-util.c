@@ -1,6 +1,13 @@
-// SPDX-License-Identifier: GPL-2.0-only
-/*
- * Copyright (c) 2018-2020 The Linux Foundation. All rights reserved.
+/* Copyright (c) 2018-2020 The Linux Foundation. All rights reserved.
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 and
+ * only version 2 as published by the Free Software Foundation.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
  */
 
 #include <linux/alarmtimer.h>
@@ -307,25 +314,13 @@ bool is_input_present(struct qpnp_qg *chip)
 	return is_usb_present(chip) || is_dc_present(chip);
 }
 
-bool is_parallel_available(struct qpnp_qg *chip)
+static bool is_parallel_available(struct qpnp_qg *chip)
 {
 	if (chip->parallel_psy)
 		return true;
 
 	chip->parallel_psy = power_supply_get_by_name("parallel");
 	if (!chip->parallel_psy)
-		return false;
-
-	return true;
-}
-
-bool is_cp_available(struct qpnp_qg *chip)
-{
-	if (chip->cp_psy)
-		return true;
-
-	chip->cp_psy = power_supply_get_by_name("charge_pump_master");
-	if (!chip->cp_psy)
 		return false;
 
 	return true;
@@ -338,9 +333,6 @@ bool is_parallel_enabled(struct qpnp_qg *chip)
 	if (is_parallel_available(chip)) {
 		power_supply_get_property(chip->parallel_psy,
 			POWER_SUPPLY_PROP_CHARGING_ENABLED, &pval);
-	} else if (is_cp_available(chip)) {
-		power_supply_get_property(chip->cp_psy,
-			POWER_SUPPLY_PROP_CP_ENABLE, &pval);
 	}
 
 	return pval.intval ? true : false;
@@ -360,14 +352,23 @@ int qg_write_monotonic_soc(struct qpnp_qg *chip, int msoc)
 	return rc;
 }
 
+#define WAKELOCK_TIMEOUT_MSEC	(2000)
+#define RECHECK_TEMP_DIFF	100
+#define RECHECK_TEMP_MS		200
+#define RECHECK_MAX_CNT		5
 int qg_get_battery_temp(struct qpnp_qg *chip, int *temp)
 {
 	int rc = 0;
+	static int prev_temp = -INT_MAX;
+	static int rechk_cnt = -INT_MAX;
 
 	if (chip->battery_missing) {
 		*temp = 250;
 		return 0;
 	}
+
+	if (chip->is_charger_mode)
+		__pm_wakeup_event(&chip->qg_wakelock, WAKELOCK_TIMEOUT_MSEC);
 
 	rc = iio_read_channel_processed(chip->batt_therm_chan, temp);
 	if (rc < 0) {
@@ -375,6 +376,22 @@ int qg_get_battery_temp(struct qpnp_qg *chip, int *temp)
 		return rc;
 	}
 	pr_debug("batt_temp = %d\n", *temp);
+
+	if (prev_temp == -INT_MAX) {
+		prev_temp = *temp;
+		rechk_cnt = 0;
+	} else if ((abs(*temp - prev_temp) > RECHECK_TEMP_DIFF) &&
+		 (rechk_cnt < RECHECK_MAX_CNT)) {
+		schedule_delayed_work(&chip->qg_temp_chk_work,
+					msecs_to_jiffies(RECHECK_TEMP_MS));
+		rechk_cnt++;
+		pr_err("%s: Temp:%d, Prev_Temp:%d, Over range, recheck cnt=%d",
+				__func__, *temp, prev_temp, rechk_cnt);
+		*temp = prev_temp;
+	} else {
+		prev_temp = *temp;
+		rechk_cnt = 0;
+	}
 
 	return 0;
 }
@@ -385,11 +402,6 @@ int qg_get_battery_current(struct qpnp_qg *chip, int *ibat_ua)
 
 	if (chip->battery_missing) {
 		*ibat_ua = 0;
-		return 0;
-	}
-
-	if (chip->qg_mode == QG_V_MODE) {
-		*ibat_ua = chip->qg_v_ibat;
 		return 0;
 	}
 
@@ -467,15 +479,6 @@ int qg_get_ibat_avg(struct qpnp_qg *chip, int *ibat_ua)
 				(u8 *)&last_ibat, 2);
 	if (rc < 0) {
 		pr_err("Failed to read S2_NORMAL_AVG_I reg, rc=%d\n", rc);
-		return rc;
-	}
-
-	if (last_ibat == FIFO_I_RESET_VAL) {
-		/* First FIFO is not complete, read instantaneous IBAT */
-		rc = qg_get_battery_current(chip, ibat_ua);
-		if (rc < 0)
-			pr_err("Failed to read inst. IBAT rc=%d\n", rc);
-
 		return rc;
 	}
 
