@@ -41,6 +41,7 @@
 #include <dt-bindings/sound/audio-codec-port-types.h>
 #include "codecs/bolero/wsa-macro.h"
 #include "codecs/wcd937x/wcd937x.h"
+#include "sm6150-sunfish-port-config.h"
 
 #if IS_ENABLED(CONFIG_SND_SOC_CODEC_DETECT)
 #include <linux/codec-misc.h>
@@ -5321,6 +5322,8 @@ static int msm_int_audrx_init(struct snd_soc_pcm_runtime *rtd)
 		pdata->codec_root = entry;
 	}
 	bolero_info_create_codec_entry(pdata->codec_root, component);
+	bolero_set_port_map(component, ARRAY_SIZE(sunfish_port_map),
+			    sunfish_port_map);
 	/*
 	 * SM6150 MSM 1.0 doesn't have hardware wake up interrupt line
 	 * from AOSS to APSS. So, it uses SW workaround and listens to
