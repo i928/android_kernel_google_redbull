@@ -246,6 +246,9 @@ static int qusb_phy_disable_power(struct qusb_phy *qphy)
 	dev_dbg(qphy->phy.dev, "%s:req to turn off regulators\n",
 			__func__);
 
+	if (!qphy->refgen)
+		goto disable_vdda33;
+
 	ret = regulator_disable(qphy->refgen);
 	if (ret)
 		dev_err(qphy->phy.dev, "Unable to disable refgen:%d\n", ret);
@@ -264,6 +267,7 @@ static int qusb_phy_disable_power(struct qusb_phy *qphy)
 					"Unable to set (0) HPM of refgen\n");
 	}
 
+disable_vdda33:
 	ret = regulator_disable(qphy->vdda33);
 	if (ret)
 		dev_err(qphy->phy.dev, "Unable to disable vdda33:%d\n", ret);
@@ -380,6 +384,9 @@ static int qusb_phy_enable_power(struct qusb_phy *qphy)
 		goto unset_vdd33;
 	}
 
+	if (!qphy->refgen)
+		goto done;
+
 	ret = regulator_set_load(qphy->refgen, QUSB2PHY_REFGEN_HPM_LOAD);
 	if (ret < 0) {
 		dev_err(qphy->phy.dev, "Unable to set HPM of refgen:%d\n", ret);
@@ -399,6 +406,7 @@ static int qusb_phy_enable_power(struct qusb_phy *qphy)
 		dev_err(qphy->phy.dev, "Unable to enable refgen\n");
 		goto unset_refgen;
 	}
+done:
 	pr_debug("%s(): QUSB PHY's regulators are turned ON.\n", __func__);
 
 	mutex_unlock(&qphy->lock);
@@ -1214,7 +1222,10 @@ static int qusb2_get_regulators(struct qusb_phy *qphy)
 		return PTR_ERR(qphy->vdda18);
 	}
 
-	qphy->refgen = devm_regulator_get(dev, "refgen");
+	/* sdmmagpie (as on msm-4.14) has no refgen supply for this PHY */
+	qphy->refgen = devm_regulator_get_optional(dev, "refgen");
+	if (PTR_ERR(qphy->refgen) == -ENODEV)
+		qphy->refgen = NULL;
 	if (IS_ERR(qphy->refgen)) {
 		dev_err(dev, "unable to get refgen supply\n");
 		return PTR_ERR(qphy->refgen);
