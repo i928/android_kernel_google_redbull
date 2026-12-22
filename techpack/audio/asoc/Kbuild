@@ -149,7 +149,11 @@ endif
 
 # for SM6150 sound card driver
 ifdef CONFIG_SND_SOC_SM6150
+ifeq ($(CONFIG_BOARD_SUNFISH), y)
+	MACHINE_OBJS += sm6150_sunfish.o
+else
 	MACHINE_OBJS += sm6150.o
+endif
 	MACHINE_OBJS += machine_615x_init.o
 endif
 

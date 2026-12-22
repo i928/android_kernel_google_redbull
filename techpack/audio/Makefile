@@ -11,6 +11,10 @@ ifeq ($(CONFIG_ARCH_SDMSHRIKE), y)
 include $(srctree)/techpack/audio/config/sm8150auto.conf
 export $(shell sed 's/=.*//' $(srctree)/techpack/audio/config/sm8150auto.conf)
 endif
+ifeq ($(CONFIG_BOARD_SUNFISH), y)
+include $(srctree)/techpack/audio/config/sunfishauto.conf
+export $(shell sed '/^\#/d;s/=.*//' $(srctree)/techpack/audio/config/sunfishauto.conf)
+endif
 ifeq ($(CONFIG_ARCH_KONA), y)
 include $(srctree)/techpack/audio/config/konaauto.conf
 export $(shell sed 's/=.*//' $(srctree)/techpack/audio/config/konaauto.conf)
@@ -53,6 +57,10 @@ endif
 ifeq ($(CONFIG_ARCH_SDMSHRIKE), y)
 LINUXINCLUDE    += \
                 -include $(srctree)/techpack/audio/config/sm8150autoconf.h
+endif
+ifeq ($(CONFIG_BOARD_SUNFISH), y)
+LINUXINCLUDE    += \
+                -include $(srctree)/techpack/audio/config/sunfishautoconf.h
 endif
 ifeq ($(CONFIG_ARCH_KONA), y)
 LINUXINCLUDE    += \
