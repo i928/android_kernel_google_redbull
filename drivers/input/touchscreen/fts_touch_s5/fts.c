@@ -55,7 +55,6 @@
 #include <linux/regulator/consumer.h>
 
 #include <linux/notifier.h>
-#include <linux/msm_drm_notify.h>
 
 #ifdef KERNEL_ABOVE_2_6_38
 #include <linux/input/mt.h>
@@ -1507,7 +1506,7 @@ static void touchsim_work(struct work_struct *work)
 	pm_qos_update_request(&info->pm_qos_req, 100);
 
 	/* Notify the PM core that the wakeup event will take 1 sec */
-	__pm_wakeup_event(&info->wakesrc, jiffies_to_msecs(HZ));
+	__pm_wakeup_event(info->wakesrc, jiffies_to_msecs(HZ));
 
 	/* get the next touch coordinates */
 	touchsim_refresh_coordinates(touchsim);
@@ -3916,7 +3915,7 @@ static irqreturn_t fts_interrupt_handler(int irq, void *handle)
 	/* prevent CPU from entering deep sleep */
 	pm_qos_update_request(&info->pm_qos_req, 100);
 
-	__pm_wakeup_event(&info->wakesrc, jiffies_to_msecs(HZ));
+	__pm_wakeup_event(info->wakesrc, jiffies_to_msecs(HZ));
 
 	/* Read the first FIFO event and the number of events remaining */
 	error = fts_writeReadU8UX(regAdd, 0, 0, data, FIFO_EVENT_SIZE,
@@ -3967,6 +3966,13 @@ static irqreturn_t fts_interrupt_handler(int irq, void *handle)
 	pm_qos_update_request(&info->pm_qos_req, PM_QOS_DEFAULT_VALUE);
 	fts_set_bus_ref(info, FTS_BUS_REF_IRQ, false);
 	return IRQ_HANDLED;
+}
+
+/* Provided by the display driver when it can read the panel's extinfo */
+int __weak dsi_panel_read_vendor_extinfo(struct drm_panel *panel, char *buffer,
+					 size_t len)
+{
+	return 0;
 }
 
 /*
@@ -4645,9 +4651,17 @@ static int fts_init_sensing(struct fts_ts_info *info)
 	int error = 0;
 
 #ifdef CONFIG_DRM
-	error |= msm_drm_register_client(&info->notifier);/* register the
-							   * suspend/resume
-							   * function */
+	/*
+	 * Suspend/resume. Not msm_drm_register_client(): on 4.19 the display
+	 * sends only MSM_DRM_EARLY_EVENT_BLANK there, so the unblank would
+	 * never arrive.
+	 */
+	if (info->board->panel)
+		error |= drm_panel_notifier_register(info->board->panel,
+						     &info->notifier);
+	else
+		pr_info("%s: no panel, skip DRM notifier registration\n",
+			__func__);
 #endif
 	error |= fts_interrupt_install(info);	/* register event handler */
 	error |= fts_mode_handler(info, 0);	/* enable the features and
@@ -4890,7 +4904,7 @@ static void fts_resume_work(struct work_struct *work)
 
 	fts_set_switch_gpio(info, FTS_SWITCH_GPIO_VALUE_AP_MASTER);
 
-	__pm_wakeup_event(&info->wakesrc, jiffies_to_msecs(HZ));
+	__pm_wakeup_event(info->wakesrc, jiffies_to_msecs(HZ));
 
 	info->resume_bit = 1;
 
@@ -4927,7 +4941,7 @@ static void fts_suspend_work(struct work_struct *work)
 
 	reinit_completion(&info->bus_resumed);
 
-	__pm_stay_awake(&info->wakesrc);
+	__pm_stay_awake(info->wakesrc);
 
 	info->resume_bit = 0;
 
@@ -4949,7 +4963,7 @@ static void fts_suspend_work(struct work_struct *work)
 #endif
 
 	info->sensor_sleep = true;
-	__pm_relax(&info->wakesrc);
+	__pm_relax(info->wakesrc);
 }
 /** @}*/
 
@@ -5028,10 +5042,10 @@ static int fts_screen_state_chg_callback(struct notifier_block *nb,
 {
 	struct fts_ts_info *info = container_of(nb, struct fts_ts_info,
 						notifier);
-	struct msm_drm_notifier *evdata = data;
+	struct drm_panel_notifier *evdata = data;
 	unsigned int blank;
 
-	if (val != MSM_DRM_EVENT_BLANK && val != MSM_DRM_EARLY_EVENT_BLANK)
+	if (val != DRM_PANEL_EVENT_BLANK && val != DRM_PANEL_EARLY_EVENT_BLANK)
 		return NOTIFY_DONE;
 
 	if (!info || !evdata || !evdata->data) {
@@ -5043,15 +5057,15 @@ static int fts_screen_state_chg_callback(struct notifier_block *nb,
 
 	blank = *(int *) (evdata->data);
 	switch (blank) {
-	case MSM_DRM_BLANK_POWERDOWN:
-	case MSM_DRM_BLANK_LP:
-		if (val == MSM_DRM_EARLY_EVENT_BLANK) {
+	case DRM_PANEL_BLANK_POWERDOWN:
+	case DRM_PANEL_BLANK_LP:
+		if (val == DRM_PANEL_EARLY_EVENT_BLANK) {
 			pr_debug("%s: BLANK\n", __func__);
 			fts_set_bus_ref(info, FTS_BUS_REF_SCREEN_ON, false);
 		}
 		break;
-	case MSM_DRM_BLANK_UNBLANK:
-		if (val == MSM_DRM_EVENT_BLANK) {
+	case DRM_PANEL_BLANK_UNBLANK:
+		if (val == DRM_PANEL_EVENT_BLANK) {
 			pr_debug("%s: UNBLANK\n", __func__);
 			fts_set_bus_ref(info, FTS_BUS_REF_SCREEN_ON, true);
 		}
@@ -5503,7 +5517,12 @@ static int fts_probe(struct spi_device *client)
 
 	pr_info("SET Event Handler:\n");
 
-	wakeup_source_init(&info->wakesrc, "fts_tp");
+	info->wakesrc = wakeup_source_register(NULL, "fts_tp");
+	if (!info->wakesrc) {
+		pr_err("ERROR: Cannot register wakeup source\n");
+		error = -ENOMEM;
+		goto ProbeErrorExit_2;
+	}
 	info->event_wq = alloc_workqueue("fts-event-queue", WQ_UNBOUND |
 					 WQ_HIGHPRI | WQ_CPU_INTENSIVE, 1);
 	if (!info->event_wq) {
@@ -5759,7 +5778,9 @@ ProbeErrorExit_7:
 		destroy_workqueue(info->touchsim.wq);
 
 #ifdef CONFIG_DRM
-	msm_drm_unregister_client(&info->notifier);
+	if (info->board->panel)
+		drm_panel_notifier_unregister(info->board->panel,
+					      &info->notifier);
 #endif
 
 #ifdef TOUCHSCREEN_HEATMAP
@@ -5779,7 +5800,7 @@ ProbeErrorExit_5:
 
 ProbeErrorExit_4:
 	/* destroy_workqueue(info->fwu_workqueue); */
-	wakeup_source_trash(&info->wakesrc);
+	wakeup_source_unregister(info->wakesrc);
 
 	fts_enable_reg(info, false);
 
@@ -5835,7 +5856,9 @@ static int fts_remove(struct spi_device *client)
 	pm_qos_remove_request(&info->pm_qos_req);
 
 #ifdef CONFIG_DRM
-	msm_drm_unregister_client(&info->notifier);
+	if (info->board->panel)
+		drm_panel_notifier_unregister(info->board->panel,
+					      &info->notifier);
 #endif
 
 	/* unregister the device */
@@ -5845,7 +5868,7 @@ static int fts_remove(struct spi_device *client)
 
 	/* Remove the work thread */
 	destroy_workqueue(info->event_wq);
-	wakeup_source_trash(&info->wakesrc);
+	wakeup_source_unregister(info->wakesrc);
 
 	if(info->touchsim.wq)
 		destroy_workqueue(info->touchsim.wq);
