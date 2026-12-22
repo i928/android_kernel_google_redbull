@@ -11,16 +11,19 @@
  */
 #include <dt-bindings/regulator/qcom,rpmh-regulator-levels.h>
 
-&soc {
-	rpmh-regulator-bobc1 {
-		qcom,supported-modes =
-			<RPMH_REGULATOR_MODE_AUTO
-			 RPMH_REGULATOR_MODE_HPM>;
-		qcom,mode-threshold-currents = <0 2000000>;
-
-		BOB: pm6150l_bob: regulator-pm6150l-bob {
-			qcom,init-mode = <RPMH_REGULATOR_MODE_AUTO>;
-		};
-	};
+/*
+ * msm-4.19 keeps the rpmh regulators under /soc/rsc@18200000. The msm-4.14
+ * layout ("&soc { rpmh-regulator-bobc1 { BOB: pm6150l_bob: ... } }") made a
+ * second node without a driver and moved the BOB label onto it, so the
+ * wcd937x codec waited for its mic bias supply forever.
+ */
+&{/soc/rsc@18200000/rpmh-regulator-bobc1} {
+	qcom,supported-modes =
+		<RPMH_REGULATOR_MODE_AUTO
+		 RPMH_REGULATOR_MODE_HPM>;
+	qcom,mode-threshold-currents = <0 2000000>;
 };
 
+&pm6150l_bob {
+	qcom,init-mode = <RPMH_REGULATOR_MODE_AUTO>;
+};
