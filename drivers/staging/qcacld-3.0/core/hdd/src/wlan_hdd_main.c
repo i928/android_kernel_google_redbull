@@ -16673,9 +16673,10 @@ static void hdd_driver_unload(void)
  *
  * Return: 0 for success, errno on failure
  */
-#if !defined(MODULE) && IS_ENABLED(CONFIG_BOARD_FLORAL)
+#if !defined(MODULE) && \
+	(IS_ENABLED(CONFIG_BOARD_FLORAL) || IS_ENABLED(CONFIG_BOARD_SUNFISH))
 /*
- * Pixel 4 (floral): the vendor loads its msm-4.14 wlan.ko (rejected on
+ * Pixel 4 (floral) and 4a (sunfish): the vendor loads its msm-4.14 wlan.ko (rejected on
  * msm-4.19) and its Wi-Fi HAL never writes "ON" to /dev/wlan, so the
  * built-in driver, deferred until userspace can read
  * WCNSS_qcom_cfg.ini, was never started. Start it here once the file
