@@ -901,4 +901,11 @@ config INPUT_DRV2624_HAPTICS
 source "drivers/input/misc/lm36011/Kconfig"
 source "drivers/input/misc/vd6281/Kconfig"
 
+config FPC_FINGERPRINT
+	tristate "fpc1020 fingerprint driver (Pixel 4a)"
+	help
+	  Platform driver for the FPC fingerprint sensor on the Pixel 4a
+	  (sunfish). The sensor itself is driven by the TEE. FPR_FPC is the
+	  Pixel 3 version, with other sysfs controls; enable only one.
+
 endif
