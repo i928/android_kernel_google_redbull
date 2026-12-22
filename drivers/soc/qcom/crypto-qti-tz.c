@@ -51,14 +51,15 @@ int crypto_qti_program_key(struct crypto_vops_qti_entry *ice_entry,
 
 	memcpy(key_new.bytes, key->raw, key->size);
 	/*
-	 * Pixel 3 (b1c1) and Pixel 4 (floral): /data was encrypted by
+	 * Pixel 3 (b1c1), 4 (floral) and 4a (sunfish): /data was encrypted by
 	 * msm-4.9 PFK / msm-4.14, which pass the raw key to the legacy TZ
 	 * call as big-endian words. Keep doing so, or ICE decrypts existing
 	 * data (metadata dm-default-key and FBE) with a different key.
 	 */
 	if ((!IS_ENABLED(CONFIG_QTI_CRYPTO_LEGACY_TZ) ||
 	     IS_ENABLED(CONFIG_BOARD_B1C1) ||
-	     IS_ENABLED(CONFIG_BOARD_FLORAL)) && !key->is_hw_wrapped) {
+	     IS_ENABLED(CONFIG_BOARD_FLORAL) ||
+	     IS_ENABLED(CONFIG_BOARD_SUNFISH)) && !key->is_hw_wrapped) {
 		for (i = 0; i < ARRAY_SIZE(key_new.words); i++)
 			__cpu_to_be32s(&key_new.words[i]);
 	}

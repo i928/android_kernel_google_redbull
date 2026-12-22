@@ -114,7 +114,7 @@ obj-$(CONFIG_QTI_HW_KEY_MANAGER) += hwkm_qti.o
 hwkm_qti-y += hwkm.o
 obj-$(CONFIG_MSM_BAM_DMUX) += bam_dmux.o
 # OnePlus project/board info (OnePlus smem); oopses on Pixel 3
-ifeq ($(CONFIG_BOARD_B1C1)$(CONFIG_BOARD_FLORAL),)
+ifeq ($(CONFIG_BOARD_B1C1)$(CONFIG_BOARD_FLORAL)$(CONFIG_BOARD_SUNFISH),)
 obj-y += project_info.o
 endif
 obj-$(CONFIG_RF_CABLE_DETECT) += op_rf_cable_monitor.o

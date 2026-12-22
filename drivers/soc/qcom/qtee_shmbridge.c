@@ -123,7 +123,8 @@ static int32_t qtee_shmbridge_enable(bool enable)
 		return ret;
 	}
 
-#if defined(CONFIG_ARCH_SDM845) || defined(CONFIG_ARCH_SM8150)
+#if defined(CONFIG_ARCH_SDM845) || defined(CONFIG_ARCH_SM8150) || \
+	defined(CONFIG_ARCH_SDMMAGPIE)
 	return ret;
 #endif
 

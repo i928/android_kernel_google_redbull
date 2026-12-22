@@ -21,6 +21,10 @@ else ifeq ($(CONFIG_BOARD_FLORAL),y)
 # Pixel 4: the msm-4.14 floral Spectra driver + UAPI (include/uapi/media/floral)
 obj-$(CONFIG_SPECTRA_CAMERA) += camera_floral/
 obj-$(CONFIG_MSM_VIDC_V4L2) += vidc_floral/
+else ifeq ($(CONFIG_BOARD_SUNFISH),y)
+# Pixel 4a: same msm-4.14 vidc as floral, it has the sdmmagpie platform data.
+# The camera driver is not ported yet (msm-4.14 drivers/media/platform/msm/camera).
+obj-$(CONFIG_MSM_VIDC_V4L2) += vidc_floral/
 else
 obj-$(CONFIG_SPECTRA_CAMERA) += camera_oneplus/
 endif

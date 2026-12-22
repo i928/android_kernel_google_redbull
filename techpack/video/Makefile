@@ -36,10 +36,10 @@ LINUXINCLUDE    += -include $(srctree)/techpack/video/config/bengalvidconf.h
 endif
 
 # Pixel 3 (b1c1) uses the msm-4.9 vidc in drivers/media/platform/msm/vidc_b1c1
-# and Pixel 4 (floral) the msm-4.14 one in vidc_floral; this tree builds off
+# and Pixel 4 / 4a (floral, sunfish) the msm-4.14 one in vidc_floral; this tree builds off
 # CONFIG_MSM_VIDC_V4L2 too, so keep it out
 ifneq ($(CONFIG_BOARD_B1C1),y)
-ifneq ($(CONFIG_BOARD_FLORAL),y)
+ifeq ($(CONFIG_BOARD_FLORAL)$(CONFIG_BOARD_SUNFISH),)
 obj-y +=msm/
 endif
 endif
