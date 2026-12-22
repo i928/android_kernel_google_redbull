@@ -119,6 +119,8 @@ struct lpi_gpio_state {
 	struct mutex         slew_access_lock;
 	bool core_hw_vote_status;
 	struct mutex        core_hw_vote_lock;
+	u32                 *ignored_gpios;
+	int                  ignored_gpios_nr;
 };
 
 static const char *const lpi_gpio_groups[] = {
@@ -609,12 +611,26 @@ static void lpi_gpio_dbg_show_one(struct seq_file *s,
 	seq_printf(s, " %s", pulls[pull]);
 }
 
+static bool lpi_gpio_is_ignored(struct lpi_gpio_state *state, unsigned int pin)
+{
+	int i;
+
+	for (i = 0; i < state->ignored_gpios_nr; i++)
+		if (state->ignored_gpios[i] == pin)
+			return true;
+
+	return false;
+}
+
 static void lpi_gpio_dbg_show(struct seq_file *s, struct gpio_chip *chip)
 {
+	struct lpi_gpio_state *state = gpiochip_get_data(chip);
 	unsigned int gpio = chip->base;
 	unsigned int i;
 
 	for (i = 0; i < chip->ngpio; i++, gpio++) {
+		if (lpi_gpio_is_ignored(state, i))
+			continue;
 		lpi_gpio_dbg_show_one(s, NULL, chip, i, gpio);
 		seq_puts(s, "\n");
 	}
@@ -768,6 +784,17 @@ static int lpi_pinctrl_probe(struct platform_device *pdev)
 	state->chip.of_gpio_n_cells = 2;
 	state->chip.can_sleep = false;
 
+	ret = of_property_count_u32_elems(dev->of_node, "goog,ignored-gpios");
+	if (ret > 0) {
+		state->ignored_gpios = devm_kcalloc(dev, ret, sizeof(u32),
+						    GFP_KERNEL);
+		if (!state->ignored_gpios)
+			return -ENOMEM;
+		state->ignored_gpios_nr = ret;
+		of_property_read_u32_array(dev->of_node, "goog,ignored-gpios",
+					   state->ignored_gpios, ret);
+	}
+
 	mutex_init(&state->slew_access_lock);
 	mutex_init(&state->core_hw_vote_lock);
 
@@ -870,11 +897,35 @@ static const struct of_device_id lpi_pinctrl_of_match[] = {
 
 MODULE_DEVICE_TABLE(of, lpi_pinctrl_of_match);
 
+/*
+ * On sm6150 the pins probe before the audio-ref-clk provider: look the vote
+ * clock up again when it is needed, as msm-4.14 does.
+ */
+static void lpi_get_core_hw_vote(struct device *dev,
+				 struct lpi_gpio_state *state)
+{
+	struct clk *clk;
+
+	if (state->lpass_core_hw_vote || state->lpass_audio_hw_vote)
+		return;
+
+	clk = devm_clk_get(dev, "lpass_core_hw_vote");
+	if (IS_ERR_OR_NULL(clk)) {
+		dev_dbg(dev, "%s: no lpass_core_hw_vote yet: %ld\n",
+			__func__, PTR_ERR(clk));
+		return;
+	}
+	state->lpass_core_hw_vote = clk;
+}
+
 int lpi_pinctrl_runtime_resume(struct device *dev)
 {
 	struct lpi_gpio_state *state = dev_get_drvdata(dev);
 	int ret = 0;
-	struct clk *hw_vote = state->lpass_core_hw_vote;
+	struct clk *hw_vote;
+
+	lpi_get_core_hw_vote(dev, state);
+	hw_vote = state->lpass_core_hw_vote;
 
 	if (state->lpass_core_hw_vote == NULL) {
 		dev_dbg(dev, "%s: Invalid core hw node\n", __func__);

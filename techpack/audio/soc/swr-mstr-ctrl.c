@@ -2586,6 +2586,7 @@ static int swrm_probe(struct platform_device *pdev)
 	struct clk *lpass_core_hw_vote = NULL;
 	struct clk *lpass_core_audio = NULL;
 	u32 swrm_hw_ver = 0;
+	bool dt_version = true;
 
 	/* Allocate soundwire master driver structure */
 	swrm = devm_kzalloc(&pdev->dev, sizeof(struct swr_mstr_ctrl),
@@ -2618,7 +2619,12 @@ static int swrm_probe(struct platform_device *pdev)
 	if (ret) {
 		dev_dbg(&pdev->dev, "%s: swrm version not defined, use default\n",
 			 __func__);
-		swrm->version = SWRM_VERSION_1_6;
+		/*
+		 * Read from the hardware below. Up to 1.5.1 register access
+		 * needs the macro clock, so start with that.
+		 */
+		swrm->version = SWRM_VERSION_1_3;
+		dt_version = false;
 	}
 	ret = of_property_read_u32(pdev->dev.of_node, "qcom,swr_master_id",
 				&swrm->master_id);
@@ -2868,7 +2874,9 @@ static int swrm_probe(struct platform_device *pdev)
 	mutex_lock(&swrm->mlock);
 	swrm_clk_request(swrm, true);
 	swrm_hw_ver = swr_master_read(swrm, SWRM_COMP_HW_VERSION);
-	if (swrm->version != swrm_hw_ver)
+	if (!dt_version && swrm_hw_ver)
+		swrm->version = swrm_hw_ver;
+	else if (swrm->version != swrm_hw_ver)
 		dev_info(&pdev->dev,
 			 "%s: version specified in dtsi: 0x%x not match with HW read version 0x%x\n",
 			 __func__, swrm->version, swrm_hw_ver);

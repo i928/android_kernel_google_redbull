@@ -1307,6 +1307,29 @@ err:
 	return;
 }
 
+/* Set the slew rate of the TX/RX SWR pads (sm6150) */
+static int bolero_set_slew_rate(struct device *dev, const char *reg_name,
+				const char *val_name)
+{
+	void __iomem *base;
+	u32 reg, val;
+
+	if (of_property_read_u32(dev->of_node, reg_name, &reg) ||
+	    of_property_read_u32(dev->of_node, val_name, &val))
+		return 0;
+
+	base = ioremap(reg, 0x4);
+	if (!base) {
+		dev_err(dev, "%s: ioremap failed for %s\n", __func__,
+			reg_name);
+		return -ENOMEM;
+	}
+	iowrite32(val, base);
+	iounmap(base);
+
+	return 0;
+}
+
 static int bolero_probe(struct platform_device *pdev)
 {
 	struct bolero_priv *priv;
@@ -1368,6 +1391,15 @@ static int bolero_probe(struct platform_device *pdev)
 	priv->plat_data.handle = (void *) priv;
 	priv->plat_data.update_wcd_event = bolero_cdc_update_wcd_event;
 	priv->plat_data.register_notifier = bolero_cdc_register_notifier;
+
+	ret = bolero_set_slew_rate(&pdev->dev, "slew_rate_reg1",
+				   "slew_rate_val1");
+	if (ret)
+		return ret;
+	ret = bolero_set_slew_rate(&pdev->dev, "slew_rate_reg2",
+				   "slew_rate_val2");
+	if (ret)
+		return ret;
 
 	priv->core_hw_vote_count = 0;
 	priv->core_audio_vote_count = 0;

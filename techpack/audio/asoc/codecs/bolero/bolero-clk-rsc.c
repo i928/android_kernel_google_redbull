@@ -248,7 +248,8 @@ static int bolero_clk_rsc_mux1_clk_request(struct bolero_clk_rsc *priv,
 	u32 muxsel = 0;
 
 	clk_muxsel = bolero_clk_rsc_get_clk_muxsel(priv, clk_id);
-	if (!clk_muxsel) {
+	/* the VA mux is never written below, so it may be missing (sm6150) */
+	if (!clk_muxsel && clk_id != VA_CORE_CLK) {
 		ret = -EINVAL;
 		goto done;
 	}
