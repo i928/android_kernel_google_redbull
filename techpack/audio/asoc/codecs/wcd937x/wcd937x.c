@@ -155,12 +155,20 @@ static int wcd937x_init_reg(struct snd_soc_component *component)
 				0xFF, 0xFA);
 	snd_soc_component_update_bits(component, WCD937X_MICB3_TEST_CTL_1,
 				0xFF, 0xFA);
-	snd_soc_component_update_bits(component, WCD937X_MICB1_TEST_CTL_2,
-				      0x38, 0x00);
-	snd_soc_component_update_bits(component, WCD937X_MICB2_TEST_CTL_2,
-				      0x38, 0x00);
-	snd_soc_component_update_bits(component, WCD937X_MICB3_TEST_CTL_2,
-				      0x38, 0x00);
+	if (IS_ENABLED(CONFIG_BOARD_SUNFISH)) {
+		/* msm-4.14 values, MICBx_TEST_CTL_2 keeps its reset value */
+		snd_soc_component_update_bits(component, WCD937X_HPH_OCP_CTL,
+					0xFF, 0x3A);
+		snd_soc_component_update_bits(component, WCD937X_RX_OCP_CTL,
+					0x0F, 0x02);
+	} else {
+		snd_soc_component_update_bits(component, WCD937X_MICB1_TEST_CTL_2,
+					      0x38, 0x00);
+		snd_soc_component_update_bits(component, WCD937X_MICB2_TEST_CTL_2,
+					      0x38, 0x00);
+		snd_soc_component_update_bits(component, WCD937X_MICB3_TEST_CTL_2,
+					      0x38, 0x00);
+	}
 	/* Set Bandgap Fine Adjustment to +5mV for Tanggu SMIC part */
 	if (snd_soc_component_read32(component, WCD937X_DIGITAL_EFUSE_REG_16)
 	    == 0x01) {
