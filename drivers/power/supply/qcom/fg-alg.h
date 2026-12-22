@@ -41,6 +41,7 @@ struct cl_params {
 	int	max_cap_dec;
 	int	max_cap_limit;
 	int	min_cap_limit;
+	int	cap_degrade;
 	int	skew_decipct;
 	int	min_delta_batt_soc;
 	int	ibat_flt_thr_ma;
@@ -66,6 +67,8 @@ struct cap_learning {
 	int (*store_learned_capacity)(void *data, int64_t learned_cap_uah);
 	int (*get_cc_soc)(void *data, int *cc_soc_sw);
 	int (*prime_cc_soc)(void *data, u32 cc_soc_sw);
+	/* total charge cycles; needed for dt.cap_degrade */
+	int (*get_cycle_count)(void *data);
 };
 
 enum ttf_mode {

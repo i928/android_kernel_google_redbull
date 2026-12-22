@@ -1923,6 +1923,9 @@ static int qg_get_ttf_param(void *data, enum ttf_param param, int *val)
 	case TTF_CHG_STATUS:
 		*val = chip->charge_status;
 		break;
+	case TTF_CHG_DONE:
+		*val = chip->charge_done;
+		break;
 	default:
 		pr_err("Unsupported property %d\n", param);
 		rc = -EINVAL;
@@ -2423,6 +2426,23 @@ static const struct power_supply_desc qg_psy_desc = {
 };
 
 #define DEFAULT_CL_BEGIN_IBAT_UA	(-100000)
+/* was read_cycle_count() in msm-4.14's fg-alg.c, for google,cl-degrade */
+static int qg_get_total_cycles(void *data)
+{
+	u16 count[BUCKET_COUNT];
+	int64_t temp = 0;
+	int id, rc;
+
+	rc = qg_sdam_multibyte_read(QG_SDAM_CYCLE_COUNT_OFFSET, (u8 *)count,
+				    sizeof(count));
+	if (rc < 0)
+		return -EINVAL;
+	for (id = 0; id < BUCKET_COUNT; id++)
+		temp += count[id];
+
+	return div_s64(temp, 100);
+}
+
 static bool qg_cl_ok_to_begin(void *data)
 {
 	struct qpnp_qg *chip = data;
@@ -3954,6 +3974,7 @@ skip_counter:
 
 	cl->cc_soc_max = QG_SOC_FULL;
 	cl->get_cc_soc = qg_get_cc_soc;
+	cl->get_cycle_count = qg_get_total_cycles;
 	cl->get_learned_capacity = qg_get_learned_capacity;
 	cl->store_learned_capacity = qg_store_learned_capacity;
 	cl->ok_to_begin = qg_cl_ok_to_begin;
@@ -4883,7 +4904,7 @@ static int qpnp_qg_probe(struct platform_device *pdev)
 	chip->fifo_count = 0;
 	chip->last_fifo_v_uv = 0;
 	chip->vbat_fifo_acc = false;
-	wakeup_source_init(&chip->qg_wakelock, "google-qg");
+	chip->qg_wakelock = wakeup_source_register(NULL, "google-qg");
 
 	rc = qg_alg_init(chip);
 	if (rc < 0) {
@@ -5064,7 +5085,7 @@ static int qpnp_qg_remove(struct platform_device *pdev)
 	mutex_destroy(&chip->bus_lock);
 	mutex_destroy(&chip->data_lock);
 	mutex_destroy(&chip->soc_lock);
-	wakeup_source_trash(&chip->qg_wakelock);
+	wakeup_source_unregister(chip->qg_wakelock);
 	if (chip->awake_votable)
 		destroy_votable(chip->awake_votable);
 

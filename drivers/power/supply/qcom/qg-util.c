@@ -368,7 +368,7 @@ int qg_get_battery_temp(struct qpnp_qg *chip, int *temp)
 	}
 
 	if (chip->is_charger_mode)
-		__pm_wakeup_event(&chip->qg_wakelock, WAKELOCK_TIMEOUT_MSEC);
+		__pm_wakeup_event(chip->qg_wakelock, WAKELOCK_TIMEOUT_MSEC);
 
 	rc = iio_read_channel_processed(chip->batt_therm_chan, temp);
 	if (rc < 0) {

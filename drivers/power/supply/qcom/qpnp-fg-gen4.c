@@ -5842,6 +5842,11 @@ static void fg_gen4_parse_cl_params_dt(struct fg_gen4_chip *chip)
 	chip->cl->dt.max_cap_limit = DEFAULT_CL_MAX_LIM_DECIPERC;
 	of_property_read_u32(node, "qcom,cl-max-limit",
 				&chip->cl->dt.max_cap_limit);
+	/* 0 is "no limit" here, but the nominal capacity for fg-alg */
+	if (!chip->cl->dt.min_cap_limit)
+		chip->cl->dt.min_cap_limit = -EINVAL;
+	if (!chip->cl->dt.max_cap_limit)
+		chip->cl->dt.max_cap_limit = -EINVAL;
 
 	of_property_read_u32(node, "qcom,cl-skew", &chip->cl->dt.skew_decipct);
 

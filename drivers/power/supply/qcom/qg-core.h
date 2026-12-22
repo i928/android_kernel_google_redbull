@@ -188,7 +188,7 @@ struct qpnp_qg {
 	unsigned long		suspend_time;
 	struct iio_channel	*batt_therm_chan;
 	struct iio_channel	*batt_id_chan;
-	struct wakeup_source	qg_wakelock;
+	struct wakeup_source	*qg_wakelock;
 
 	/* GPN in eeprom*/
 	const char		*batt_gpn;
