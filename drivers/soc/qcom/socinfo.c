@@ -378,6 +378,9 @@ static struct msm_soc_info cpu_of_id[] = {
 	/* sdmmagpie ID */
 	[365] = {MSM_CPU_SDMMAGPIE, "SDMMAGPIE"},
 
+	/* sdmmagpiep ID */
+	[366] = {MSM_CPU_SDMMAGPIEP, "SDMMAGPIEP"},
+
 	/* kona ID */
 	[356] = {MSM_CPU_KONA, "KONA"},
 	[455] = {MSM_CPU_KONA, "KONA"},
@@ -1672,6 +1675,10 @@ static void * __init setup_dummy_socinfo(void)
 	} else if (early_machine_is_sdmmagpie()) {
 		dummy_socinfo.id = 365;
 		strlcpy(dummy_socinfo.build_id, "sdmmagpie - ",
+		sizeof(dummy_socinfo.build_id));
+	} else if (early_machine_is_sdmmagpiep()) {
+		dummy_socinfo.id = 366;
+		strlcpy(dummy_socinfo.build_id, "sdmmagpiep - ",
 		sizeof(dummy_socinfo.build_id));
 	} else if (early_machine_is_bengal_iot()) {
 		dummy_socinfo.id = 469;
