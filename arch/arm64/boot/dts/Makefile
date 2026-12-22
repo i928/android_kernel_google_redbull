@@ -36,6 +36,9 @@ else
     ifeq ($(CONFIG_ARCH_SDM845),y)
         subdir-y += qcom
         subdir-y += google
+    else ifeq ($(CONFIG_BOARD_SUNFISH),y)
+        # as floral: only its own base + overlays (google/)
+        subdir-y += google
     else ifeq ($(CONFIG_ARCH_SM8150),y)
         # floral builds only its own base + overlays (google/, which
         # includes ../qcom/sm8150 sources); qcom/ would add the sdm845

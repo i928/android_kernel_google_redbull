@@ -1,0 +1,9 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * sdmmagpie (SM7150) SoC base for the sunfish (Pixel 4a) overlays.
+ *
+ * A local copy of the base dtb, so the google dts dir never builds
+ * qcom/sdmmagpie.dtb itself (parallel race on its .d file), as for floral.
+ */
+
+#include "../qcom/sdmmagpie.dts"

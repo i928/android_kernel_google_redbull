@@ -255,6 +255,15 @@ config BOARD_FLORAL
 	  Build the Pixel 4 (flame) and Pixel 4 XL (coral) board device
 	  tree overlays (arch/arm64/boot/dts/google).
 
+config BOARD_SUNFISH
+	bool "Google Sunfish (Pixel 4a) Family"
+	depends on ARCH_QCOM
+	select ARCH_SDMMAGPIE
+	select PIXEL_DSI_PANEL
+	help
+	  Build the Pixel 4a (sunfish) board device tree overlays
+	  (arch/arm64/boot/dts/google).
+
 config ARCH_SDM845
 	bool "Enable Support for Qualcomm Technologies Inc. SDM845"
 	depends on ARCH_QCOM

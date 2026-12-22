@@ -25,6 +25,15 @@ FLORAL_DTBO := \
 	sm8150-flame-overlay.dtbo
 dtbo-$(CONFIG_BOARD_FLORAL) += $(FLORAL_DTBO)
 $(foreach o,$(FLORAL_DTBO),$(eval $(o)-base := sm8150-v2-floral.dtb))
+
+# Pixel 4a (sunfish) overlays on the sdmmagpie SoC dtb.
+dtb-$(CONFIG_BOARD_SUNFISH) += sdmmagpie-sunfish.dtb
+SUNFISH_DTBO := \
+	sm7150-sunfish-dvt1.0-overlay.dtbo \
+	sm7150-sunfish-pvt1.0-overlay.dtbo \
+	sm7150-sunfish-mp1.0-overlay.dtbo
+dtbo-$(CONFIG_BOARD_SUNFISH) += $(SUNFISH_DTBO)
+$(foreach o,$(SUNFISH_DTBO),$(eval $(o)-base := sdmmagpie-sunfish.dtb))
 endif
 
 always		:= $(dtb-y)
