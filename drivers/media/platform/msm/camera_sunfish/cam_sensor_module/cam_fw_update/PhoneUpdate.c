@@ -308,7 +308,11 @@ UINT_8 F40_FlashUpdate(UINT_8 flag, DOWNLOAD_TBL *ptr)
 	UINT_32 UlReadVal, UlCnt;
 	UINT_8  ans, i;
 	UINT_16 UsChkBlocks;
-	UINT_8  UserMagicCode[ptr->SizeMagicCode];
+	/* no VLAs on 4.19: one flash sector, as camera_floral */
+	UINT_8  UserMagicCode[SECTOR_SIZE];
+
+	if (ptr->SizeMagicCode > sizeof(UserMagicCode))
+		return 0xF0;
 
 //----------------------------------------------------
 // 0.

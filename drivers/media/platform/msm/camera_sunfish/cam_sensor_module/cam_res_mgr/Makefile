@@ -1,9 +1,9 @@
-ccflags-y += -I $(srctree)/drivers/media/platform/msm/camera/cam_core
-ccflags-y += -I $(srctree)/drivers/media/platform/msm/camera/cam_cpas/include
-ccflags-y += -I $(srctree)/drivers/media/platform/msm/camera/cam_req_mgr
-ccflags-y += -I $(srctree)/drivers/media/platform/msm/camera/cam_sensor_module/cam_cci
-ccflags-y += -I $(srctree)/drivers/media/platform/msm/camera/cam_sensor_module/cam_sensor_io
-ccflags-y += -I $(srctree)/drivers/media/platform/msm/camera/cam_sensor_module/cam_sensor_utils
-ccflags-y += -I $(srctree)/drivers/media/platform/msm/camera/cam_utils
+ccflags-y += -I $(srctree)/drivers/media/platform/msm/camera_sunfish/cam_core
+ccflags-y += -I $(srctree)/drivers/media/platform/msm/camera_sunfish/cam_cpas/include
+ccflags-y += -I $(srctree)/drivers/media/platform/msm/camera_sunfish/cam_req_mgr
+ccflags-y += -I $(srctree)/drivers/media/platform/msm/camera_sunfish/cam_sensor_module/cam_cci
+ccflags-y += -I $(srctree)/drivers/media/platform/msm/camera_sunfish/cam_sensor_module/cam_sensor_io
+ccflags-y += -I $(srctree)/drivers/media/platform/msm/camera_sunfish/cam_sensor_module/cam_sensor_utils
+ccflags-y += -I $(srctree)/drivers/media/platform/msm/camera_sunfish/cam_utils
 
 obj-$(CONFIG_SPECTRA_CAMERA) += cam_res_mgr.o
