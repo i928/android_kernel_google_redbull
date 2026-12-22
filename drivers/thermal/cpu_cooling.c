@@ -680,6 +680,12 @@ __cpufreq_cooling_register(struct device_node *np,
 		cooling_ops = &cpufreq_cooling_ops;
 
 	cpufreq_cdev->id = policy->cpu;
+	/*
+	 * The big cluster (CPU6-7) is thermal-cpufreq-7 on msm-4.14, and the
+	 * Pixel 4a thermal HAL aborts without a cooling device of that name.
+	 */
+	if (IS_ENABLED(CONFIG_BOARD_SUNFISH) && cpufreq_cdev->id == 6)
+		cpufreq_cdev->id = 7;
 
 	snprintf(dev_name, sizeof(dev_name), "thermal-cpufreq-%d",
 		 cpufreq_cdev->id);
