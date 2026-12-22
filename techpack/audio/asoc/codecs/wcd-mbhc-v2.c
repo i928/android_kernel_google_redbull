@@ -822,7 +822,9 @@ void wcd_mbhc_report_plug(struct wcd_mbhc *mbhc, int insertion,
 		if (headset_imp_enable)
 			judge_headset_impedance(mbhc);
 
+		/* sunfish keeps the ramp on all the time, as on msm-4.14 */
 		if (jack_type == SND_JACK_HEADPHONE &&
+		    !IS_ENABLED(CONFIG_BOARD_SUNFISH) &&
 		    mbhc->mbhc_cb->mbhc_micb_ramp_control)
 			mbhc->mbhc_cb->mbhc_micb_ramp_control(component, false);
 
@@ -1517,12 +1519,20 @@ static int wcd_mbhc_initialise(struct wcd_mbhc *mbhc)
 		/* Insertion debounce set to 48ms */
 		WCD_MBHC_REG_UPDATE_BITS(WCD_MBHC_INSREM_DBNC, 4);
 	} else {
-		/* Insertion debounce set to 96ms */
-		WCD_MBHC_REG_UPDATE_BITS(WCD_MBHC_INSREM_DBNC, 6);
+		/*
+		 * Insertion debounce set to 96ms. sunfish needs longer, as on
+		 * msm-4.14: a plug still sliding in reads as a headset.
+		 */
+		WCD_MBHC_REG_UPDATE_BITS(WCD_MBHC_INSREM_DBNC,
+				IS_ENABLED(CONFIG_BOARD_SUNFISH) ? 0xA : 6);
 	}
 
 	/* Button Debounce set to 16ms */
 	WCD_MBHC_REG_UPDATE_BITS(WCD_MBHC_BTN_DBNC, 2);
+
+	if (IS_ENABLED(CONFIG_BOARD_SUNFISH) &&
+	    mbhc->mbhc_cb->mbhc_micb_ramp_control)
+		mbhc->mbhc_cb->mbhc_micb_ramp_control(component, true);
 
 	/* enable bias */
 	mbhc->mbhc_cb->mbhc_bias(component, true);
