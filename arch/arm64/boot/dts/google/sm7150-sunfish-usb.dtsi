@@ -123,6 +123,11 @@
 
 &usb0 {
 	google,switch-vbus = <250>;
+
+	dwc3@a600000 {
+		/* 4.19's dwc3 (OnePlus import) forces high-speed without it */
+		op,enable_super_speed;
+	};
 };
 
 &pm6150_charger {
