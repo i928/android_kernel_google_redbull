@@ -155,6 +155,8 @@ static int logbuffer_dev_open(struct inode *inode, struct file *file)
 						  misc);
 
 	inode->i_private = instance;
+	/* misc_open() set it; seq_open() on 4.19 warns unless it is NULL */
+	file->private_data = NULL;
 	return single_open(file, logbuffer_seq_show, inode->i_private);
 }
 
