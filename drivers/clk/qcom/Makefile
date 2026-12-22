@@ -26,6 +26,13 @@ obj-$(CONFIG_MSM_VIDEOCC_SDM845) += videocc-sdm845.o
 obj-$(CONFIG_CLOCK_CPU_OSM_SDM845) += clk-cpu-osm-sdm845.o
 obj-$(CONFIG_CLOCK_CPU_OSM) += clk-cpu-osm.o
 
+obj-$(CONFIG_MSM_GCC_SDMMAGPIE) += gcc-sdmmagpie.o
+obj-$(CONFIG_MSM_CAMCC_SDMMAGPIE) += camcc-sdmmagpie.o
+obj-$(CONFIG_MSM_DISPCC_SDMMAGPIE) += dispcc-sdmmagpie.o
+obj-$(CONFIG_MSM_GPUCC_SDMMAGPIE) += gpucc-sdmmagpie.o
+obj-$(CONFIG_MSM_NPUCC_SDMMAGPIE) += npucc-sdmmagpie.o
+obj-$(CONFIG_MSM_VIDEOCC_SDMMAGPIE) += videocc-sdmmagpie.o
+
 obj-$(CONFIG_MSM_GCC_SM8150) += gcc-sm8150.o
 obj-$(CONFIG_MSM_DEBUGCC_SM8150) += debugcc-sm8150.o
 obj-$(CONFIG_MSM_DISPCC_SM8150) += dispcc-sm8150.o

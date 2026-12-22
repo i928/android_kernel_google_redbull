@@ -34,8 +34,6 @@
 #include "reset.h"
 #include "vdd-level-sdmmagpie.h"
 
-#define F(f, s, h, m, n) { (f), (s), (2 * (h) - 1), (m), (n) }
-
 #define DISP_CC_MISC_CMD	0x8000
 
 static DEFINE_VDD_REGULATORS(vdd_cx, VDD_NUM, 1, vdd_corner);
@@ -158,7 +156,7 @@ static struct pll_vco fabia_vco[] = {
 /* 860MHz configuration */
 static const struct alpha_pll_config disp_cc_pll0_config = {
 	.l = 0x2c,
-	.frac = 0xcaaa,
+	.alpha = 0xcaaa,
 	.test_ctl_val = 0x40000000,
 };
 
@@ -166,13 +164,13 @@ static struct clk_alpha_pll disp_cc_pll0 = {
 	.offset = 0x0,
 	.vco_table = fabia_vco,
 	.num_vco = ARRAY_SIZE(fabia_vco),
-	.type = FABIA_PLL,
+	.regs = clk_alpha_pll_regs[CLK_ALPHA_PLL_TYPE_FABIA],
 	.clkr = {
 		.hw.init = &(struct clk_init_data){
 			.name = "disp_cc_pll0",
 			.parent_names = (const char *[]){ "bi_tcxo" },
 			.num_parents = 1,
-			.ops = &clk_fabia_pll_ops,
+			.ops = &clk_alpha_pll_fabia_ops,
 			.vdd_class = &vdd_cx,
 			.num_rate_max = VDD_NUM,
 			.rate_max = (unsigned long[VDD_NUM]) {
