@@ -11,7 +11,7 @@
  */
 
 #include <dt-bindings/msm/msm-bus-ids.h>
-#include <dt-bindings/soc/qcom,tcs-mbox.h>
+#include <dt-bindings/soc/qcom,rpmh-rsc.h>
 
 &soc {
 	ad_hoc_bus: ad-hoc-bus {
@@ -34,9 +34,6 @@
 			"mmss_noc-base", "system_noc-base",
 			"ipa_virt-base", "camnoc_virt-base",
 			"compute_noc-base";
-
-		mbox-names = "apps_rsc", "disp_rsc";
-		mboxes = <&apps_rsc 0 &disp_rsc 0>;
 
 	/*RSCs*/
 		rsc_apps: rsc-apps {

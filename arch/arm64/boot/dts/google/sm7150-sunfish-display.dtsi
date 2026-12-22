@@ -19,34 +19,16 @@
 	lab-supply = <&ab_vreg>;
 	qcom,platform-te-gpio = <&tlmm 10 0>;
 	qcom,platform-reset-gpio = <&pm6150l_gpios 9 0>;
-	qcom,dsi-display-list =
-				<&dsi_sofef01_sdc_1080p_cmd_display
-				 &dsi_sofef00_sdc_1080p_cmd_display
-				 &dsi_sim_vid_display>;
+
+	/*
+	 * msm-4.19 layout: no qcom,dsi-display-list. The panel is the child of
+	 * qcom,mdp whose node name is the bootloader's msm_drm.dsi_display0
+	 * (dsi_sofef01_sdc_1080p_cmd_display); ctrl/phy/clock selection lives
+	 * on the panel node.
+	 */
+	qcom,dsi-ctrl = <&mdss_dsi0>;
+	qcom,dsi-phy = <&mdss_dsi_phy0>;
 };
-
-&soc {
-	dsi_sofef00_sdc_1080p_cmd_display: qcom,dsi-display@18 {
-		label = "dsi_sofef00_sdc_1080p_cmd_display";
-		qcom,display-type = "primary";
-		qcom,dsi-ctrl-num = <0>;
-		qcom,dsi-phy-num = <0>;
-		qcom,dsi-select-clocks = "mux_byte_clk0", "mux_pixel_clk0";
-
-		qcom,dsi-panel = <&dsi_sofef00_sdc_1080p_cmd>;
-	};
-
-	dsi_sofef01_sdc_1080p_cmd_display: qcom,dsi-display@19 {
-		label = "dsi_sofef01_sdc_1080p_cmd_display";
-		qcom,display-type = "primary";
-		qcom,dsi-ctrl-num = <0>;
-		qcom,dsi-phy-num = <0>;
-		qcom,dsi-select-clocks = "mux_byte_clk0", "mux_pixel_clk0";
-
-		qcom,dsi-panel = <&dsi_sofef01_sdc_1080p_cmd>;
-	};
-};
-
 
 &sde_dsi1 {
 	status = "disabled";
@@ -89,6 +71,9 @@
 };
 
 &dsi_sofef00_sdc_1080p_cmd {
+	qcom,dsi-ctrl-num = <0>;
+	qcom,dsi-phy-num = <0>;
+	qcom,dsi-select-clocks = "mux_byte_clk0", "mux_pixel_clk0";
 	qcom,panel-supply-entries = <&dsi_panel_pwr_supply_labibb_amoled>;
 	qcom,mdss-dsi-t-clk-post = <0x0e>;
 	qcom,mdss-dsi-t-clk-pre = <0x33>;
@@ -106,6 +91,9 @@
 };
 
 &dsi_sofef01_sdc_1080p_cmd {
+	qcom,dsi-ctrl-num = <0>;
+	qcom,dsi-phy-num = <0>;
+	qcom,dsi-select-clocks = "mux_byte_clk0", "mux_pixel_clk0";
 	qcom,panel-supply-entries = <&dsi_panel_pwr_supply_labibb_amoled>;
 	qcom,mdss-dsi-t-clk-post = <0x0e>;
 	qcom,mdss-dsi-t-clk-pre = <0x36>;
@@ -119,8 +107,4 @@
 			qcom,default-topology-index = <0>;
 		};
 	};
-};
-
-&dsi_sofef01_sdc_1080p_cmd_display {
-	qcom,dsi-display-active;
 };

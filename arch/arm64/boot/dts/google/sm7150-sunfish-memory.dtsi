@@ -60,13 +60,13 @@
 		reg = <0 0xA4C1F000 0 0x400000>;
 	};
 
-	ramoops_meta_mem: ramoops_meta_region@0xA501F000 {
+	ramoops_meta_mem: ramoops_meta_region@A501F000 {
 		compatible = "removed-dma-pool";
 		no-map;
 		reg = <0 0xA501F000 0 0x1000>;
 	};
 
-	ramdumplog_mem: ramdumplog_region@0xA5020000 {
+	ramdumplog_mem: ramdumplog_region@A5020000 {
 		compatible = "removed-dma-pool";
 		no-map;
 		reg = <0 0XA5020000 0 0x10000>;

@@ -20,8 +20,8 @@
 #include <dt-bindings/clock/qcom,npucc-sdmmagpie.h>
 #include <dt-bindings/clock/qcom,rpmh.h>
 #include <dt-bindings/clock/qcom,aop-qmp.h>
-#include <dt-bindings/regulator/qcom,rpmh-regulator.h>
-#include <dt-bindings/soc/qcom,tcs-mbox.h>
+#include <dt-bindings/regulator/qcom,rpmh-regulator-levels.h>
+#include <dt-bindings/soc/qcom,rpmh-rsc.h>
 #include <dt-bindings/clock/qcom,cpucc-sm8150.h>
 #include <dt-bindings/msm/msm-bus-ids.h>
 
@@ -33,7 +33,7 @@
 	compatible = "qcom,sdmmagpie";
 	qcom,msm-id = <365 0x0>;
 	qcom,msm-name = "SDMMAGPIE";
-	interrupt-parent = <&pdc>;
+	interrupt-parent = <&intc>;
 
 	aliases {
 		spi0 = &qupv3_se0_spi;
@@ -61,7 +61,8 @@
 			reg = <0x0 0x0>;
 			enable-method = "psci";
 			capacity-dmips-mhz = <1024>;
-			sched-energy-costs = <&CPU_COST_0 &CLUSTER_COST_0>;
+			dynamic-power-coefficient = <100>;
+			qcom,freq-domain = <&cpufreq_hw 0 6>;
 			next-level-cache = <&L2_0>;
 			qcom,lmh-dcvs = <&lmh_dcvs0>;
 			#cooling-cells = <2>;
@@ -97,7 +98,8 @@
 			reg = <0x0 0x100>;
 			enable-method = "psci";
 			capacity-dmips-mhz = <1024>;
-			sched-energy-costs = <&CPU_COST_0 &CLUSTER_COST_0>;
+			dynamic-power-coefficient = <100>;
+			qcom,freq-domain = <&cpufreq_hw 0 6>;
 			next-level-cache = <&L2_100>;
 			qcom,lmh-dcvs = <&lmh_dcvs0>;
 			#cooling-cells = <2>;
@@ -129,7 +131,8 @@
 			reg = <0x0 0x200>;
 			enable-method = "psci";
 			capacity-dmips-mhz = <1024>;
-			sched-energy-costs = <&CPU_COST_0 &CLUSTER_COST_0>;
+			dynamic-power-coefficient = <100>;
+			qcom,freq-domain = <&cpufreq_hw 0 6>;
 			next-level-cache = <&L2_200>;
 			qcom,lmh-dcvs = <&lmh_dcvs0>;
 			#cooling-cells = <2>;
@@ -160,7 +163,8 @@
 			reg = <0x0 0x300>;
 			enable-method = "psci";
 			capacity-dmips-mhz = <1024>;
-			sched-energy-costs = <&CPU_COST_0 &CLUSTER_COST_0>;
+			dynamic-power-coefficient = <100>;
+			qcom,freq-domain = <&cpufreq_hw 0 6>;
 			next-level-cache = <&L2_300>;
 			qcom,lmh-dcvs = <&lmh_dcvs0>;
 			#cooling-cells = <2>;
@@ -191,7 +195,8 @@
 			reg = <0x0 0x400>;
 			enable-method = "psci";
 			capacity-dmips-mhz = <1024>;
-			sched-energy-costs = <&CPU_COST_0 &CLUSTER_COST_0>;
+			dynamic-power-coefficient = <100>;
+			qcom,freq-domain = <&cpufreq_hw 0 6>;
 			next-level-cache = <&L2_400>;
 			qcom,lmh-dcvs = <&lmh_dcvs0>;
 			#cooling-cells = <2>;
@@ -222,7 +227,8 @@
 			reg = <0x0 0x500>;
 			enable-method = "psci";
 			capacity-dmips-mhz = <1024>;
-			sched-energy-costs = <&CPU_COST_0 &CLUSTER_COST_0>;
+			dynamic-power-coefficient = <100>;
+			qcom,freq-domain = <&cpufreq_hw 0 6>;
 			next-level-cache = <&L2_500>;
 			qcom,lmh-dcvs = <&lmh_dcvs0>;
 			#cooling-cells = <2>;
@@ -253,7 +259,8 @@
 			reg = <0x0 0x600>;
 			enable-method = "psci";
 			capacity-dmips-mhz = <1740>;
-			sched-energy-costs = <&CPU_COST_1 &CLUSTER_COST_1>;
+			dynamic-power-coefficient = <1000>;
+			qcom,freq-domain = <&cpufreq_hw 1 2>;
 			next-level-cache = <&L2_600>;
 			qcom,lmh-dcvs = <&lmh_dcvs1>;
 			#cooling-cells = <2>;
@@ -293,7 +300,8 @@
 			reg = <0x0 0x700>;
 			enable-method = "psci";
 			capacity-dmips-mhz = <1740>;
-			sched-energy-costs = <&CPU_COST_1 &CLUSTER_COST_1>;
+			dynamic-power-coefficient = <1000>;
+			qcom,freq-domain = <&cpufreq_hw 1 2>;
 			next-level-cache = <&L2_700>;
 			qcom,lmh-dcvs = <&lmh_dcvs1>;
 			#cooling-cells = <2>;
@@ -367,92 +375,6 @@
 		};
 	};
 
-	energy_costs: energy-costs {
-		compatible = "sched-energy";
-
-		CPU_COST_0: core-cost0 {
-			busy-cost-data = <
-				300000	10
-				576000	18
-				768000	23
-				1017600	36
-				1248000	52
-				1324800	67
-				1497600	76
-				1612800	92
-				1708800	113
-				1804800	119
-			>;
-			idle-cost-data = <
-				16 12 8 6
-			>;
-		};
-
-		CPU_COST_1: core-cost1 {
-			busy-cost-data = <
-				300000	166
-				652800	242
-				806400	293
-				979200	424
-				1094400	470
-				1209600	621
-				1324800	676
-				1555200	973
-				1708800	1060
-				1843200	1298
-				1939200	1362
-				2169600	1801
-				2208000	2000
-				2361600	2326
-				2400000	2568
-			>;
-			idle-cost-data = <
-				100 80 60 40
-			>;
-		};
-
-		CLUSTER_COST_0: cluster-cost0 {
-			busy-cost-data = <
-				300000	5
-				576000	5
-				768000	5
-				1017600	7
-				1248000	8
-				1324800	10
-				1497600	10
-				1612800	12
-				1708800	14
-				1804800	14
-			>;
-			idle-cost-data = <
-				5 4 3 2 1
-			>;
-		};
-
-		CLUSTER_COST_1: cluster-cost1 {
-			busy-cost-data = <
-				300000	19
-				652800	21
-				806400	21
-				979200	25
-				1094400	26
-				1209600	32
-				1324800	33
-				1555200	41
-				1708800	43
-				1843200	49
-				1939200	50
-				2169600	60
-				2208000	61
-				2361600	62
-				2400000	63
-			>;
-			idle-cost-data = <
-				5 4 3 2 1
-			>;
-		};
-	};
-
 	psci {
 		compatible = "arm,psci-1.0";
 		method = "smc";
@@ -478,7 +400,20 @@
 		xbl_aop_mem: xbl_aop_mem@85e00000 {
 			compatible = "removed-dma-pool";
 			no-map;
-			reg = <0x0 0x85e00000 0x0 0x1ff000>;
+			reg = <0x0 0x85e00000 0x0 0x120000>;
+		};
+
+		/* msm-4.14 read this address from 0xc3f000c at run time */
+		cmd_db: reserved-memory@85f20000 {
+			compatible = "qcom,cmd-db";
+			reg = <0x0 0x85f20000 0x0 0x20000>;
+			no-map;
+		};
+
+		aop_mem: aop_region@85f40000 {
+			compatible = "removed-dma-pool";
+			no-map;
+			reg = <0x0 0x85f40000 0x0 0xbf000>;
 		};
 
 		sec_apps_mem: sec_apps_region@85fff000 {
@@ -565,7 +500,7 @@
 			reg = <0 0x9e400000 0 0x1400000>;
 		};
 
-		cdsp_sec_mem: cdsp_sec_regions@0x9f800000 {
+		cdsp_sec_mem: cdsp_sec_regions@9f800000 {
 			compatible = "removed-dma-pool";
 			no-map;
 			reg = <0x0 0x9f800000 0x0 0x1e00000>;
@@ -748,9 +683,10 @@
 	};
 
 	pdc: interrupt-controller@b220000 {
-		compatible = "qcom,pdc-sdmmagpie";
+		compatible = "qcom,sdmmagpie-pdc";
 		reg = <0xb220000 0x400>;
-		#interrupt-cells = <3>;
+		qcom,pdc-ranges = <0 480 94>, <94 609 31>, <125 63 1>;
+		#interrupt-cells = <2>;
 		interrupt-parent = <&intc>;
 		interrupt-controller;
 	};
@@ -784,14 +720,14 @@
 
 	timer {
 		compatible = "arm,armv8-timer";
-		interrupts = <GIC_PPI 1 0xf08>,
-			     <GIC_PPI 2 0xf08>,
-			     <GIC_PPI 3 0xf08>,
-			     <GIC_PPI 0 0xf08>;
+		interrupts = <GIC_PPI 1 (GIC_CPU_MASK_SIMPLE(8) | IRQ_TYPE_LEVEL_LOW)>,
+			     <GIC_PPI 2 (GIC_CPU_MASK_SIMPLE(8) | IRQ_TYPE_LEVEL_LOW)>,
+			     <GIC_PPI 3 (GIC_CPU_MASK_SIMPLE(8) | IRQ_TYPE_LEVEL_LOW)>,
+			     <GIC_PPI 0 (GIC_CPU_MASK_SIMPLE(8) | IRQ_TYPE_LEVEL_LOW)>;
 		clock-frequency = <19200000>;
 	};
 
-	timer@0x17c20000{
+	timer@17c20000{
 		#address-cells = <1>;
 		#size-cells = <1>;
 		ranges;
@@ -799,7 +735,7 @@
 		reg = <0x17c20000 0x1000>;
 		clock-frequency = <19200000>;
 
-		frame@0x17c21000 {
+		frame@17c21000 {
 			frame-number = <0>;
 			interrupts = <GIC_SPI 8 IRQ_TYPE_LEVEL_HIGH>,
 				     <GIC_SPI 6 IRQ_TYPE_LEVEL_HIGH>;
@@ -857,13 +793,6 @@
 			clock-output-names = "chip_sleep_clk";
 			#clock-cells = <1>;
 		};
-	};
-
-	clock_rpmh: qcom,rpmh {
-		compatible = "qcom,rpmh-clk-sdmmagpie";
-		mboxes = <&apps_rsc 0>;
-		mbox-names = "apps";
-		#clock-cells = <1>;
 	};
 
 	clock_aop: qcom,aopclk {
@@ -935,43 +864,20 @@
 		#reset-cells = <1>;
 	};
 
-	clock_cpucc: qcom,cpucc@18321000 {
-		compatible = "qcom,clk-cpu-osm-sdmmagpie";
-		reg = <0x18321000 0x1400>,
-			<0x18323000 0x1400>,
-			<0x18325800 0x1400>;
-		reg-names = "osm_l3_base", "osm_pwrcl_base",
-			"osm_perfcl_base";
-		l3-devs = <&cpu0_cpu_l3_lat &cpu6_cpu_l3_lat
-			   &cdsp_cdsp_l3_lat>;
-
+	clock_cpucc: qcom,cpucc {
+		compatible = "qcom,dummycc";
+		clock-output-names = "cpucc_clocks";
 		#clock-cells = <1>;
 	};
 
-	cpucc_debug: syscon@182a0018 {
-		compatible = "syscon";
-		reg = <0x182a0018 0x4>;
-	};
-
-	mccc_debug: syscon@90b0000 {
-		compatible = "syscon";
-		reg = <0x90b0000 0x1000>;
-	};
-
-	clock_debug: qcom,cc-debug {
-		compatible = "qcom,debugcc-sdmmagpie";
-		qcom,cc-count = <8>;
-		qcom,gcc = <&clock_gcc>;
-		qcom,videocc = <&clock_videocc>;
-		qcom,camcc = <&clock_camcc>;
-		qcom,dispcc = <&clock_dispcc>;
-		qcom,gpucc = <&clock_gpucc>;
-		qcom,npucc = <&clock_npucc>;
-		qcom,cpucc = <&cpucc_debug>;
-		qcom,mccc = <&mccc_debug>;
-		clocks = <&clock_rpmh RPMH_CXO_CLK>;
-		clock-names = "xo_clk_src";
-		#clock-cells = <1>;
+	cpufreq_hw: qcom,cpufreq-hw {
+		compatible = "qcom,cpufreq-hw";
+		reg = <0x18323000 0x1400>, <0x18325800 0x1400>;
+		reg-names = "freq-domain0", "freq-domain1";
+		clocks = <&clock_rpmh RPMH_CXO_CLK>, <&clock_gcc GPLL0>;
+		clock-names = "xo", "alternate";
+		qcom,no-accumulative-counter;
+		#freq-domain-cells = <2>;
 	};
 
 	qcom,sps {
@@ -1042,7 +948,7 @@
 		reg-names = "pshold-base", "tcsr-boot-misc-detect";
 	};
 
-	qcom,mpm2-sleep-counter@0xc221000 {
+	qcom,mpm2-sleep-counter@c221000 {
 		compatible = "qcom,mpm2-sleep-counter";
 		reg = <0xc221000 0x1000>;
 		clock-frequency = <32768>;
@@ -1059,35 +965,35 @@
 		qcom,rtb-size = <0x100000>;
 	};
 
-	gpi_dma0: qcom,gpi-dma@0x800000 {
+	gpi_dma0: qcom,gpi-dma@800000 {
 		#dma-cells = <5>;
 		compatible = "qcom,gpi-dma";
 		reg = <0x800000 0x60000>;
 		reg-names = "gpi-top";
-		interrupts = <0 244 0>, <0 245 0>, <0 246 0>, <0 247 0>,
-			     <0 248 0>, <0 249 0>, <0 250 0>, <0 251 0>;
+		interrupts = <GIC_SPI 244 IRQ_TYPE_LEVEL_HIGH>, <GIC_SPI 245 IRQ_TYPE_LEVEL_HIGH>, <GIC_SPI 246 IRQ_TYPE_LEVEL_HIGH>, <GIC_SPI 247 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 248 IRQ_TYPE_LEVEL_HIGH>, <GIC_SPI 249 IRQ_TYPE_LEVEL_HIGH>, <GIC_SPI 250 IRQ_TYPE_LEVEL_HIGH>, <GIC_SPI 251 IRQ_TYPE_LEVEL_HIGH>;
 		qcom,max-num-gpii = <8>;
 		qcom,gpii-mask = <0x0f>;
 		qcom,ev-factor = <2>;
 		iommus = <&apps_smmu 0x0216 0x0>;
 		qcom,smmu-cfg = <0x1>;
-		qcom,iova-range = <0x0 0x100000 0x0 0x100000>;
+		qcom,iommu-dma-addr-pool = <0x100000 0x100000>;
 		status = "ok";
 	};
 
-	gpi_dma1: qcom,gpi-dma@0xa00000 {
+	gpi_dma1: qcom,gpi-dma@a00000 {
 		#dma-cells = <5>;
 		compatible = "qcom,gpi-dma";
 		reg = <0xa00000 0x60000>;
 		reg-names = "gpi-top";
-		interrupts = <0 279 0>, <0 280 0>, <0 281 0>, <0 282 0>,
-		     <0 283 0>, <0 284 0>, <0 293 0>, <0 294 0>;
+		interrupts = <GIC_SPI 279 IRQ_TYPE_LEVEL_HIGH>, <GIC_SPI 280 IRQ_TYPE_LEVEL_HIGH>, <GIC_SPI 281 IRQ_TYPE_LEVEL_HIGH>, <GIC_SPI 282 IRQ_TYPE_LEVEL_HIGH>,
+		     <GIC_SPI 283 IRQ_TYPE_LEVEL_HIGH>, <GIC_SPI 284 IRQ_TYPE_LEVEL_HIGH>, <GIC_SPI 293 IRQ_TYPE_LEVEL_HIGH>, <GIC_SPI 294 IRQ_TYPE_LEVEL_HIGH>;
 		qcom,max-num-gpii = <8>;
 		qcom,gpii-mask = <0x0f>;
 		qcom,ev-factor = <2>;
 		iommus = <&apps_smmu 0x04d6 0x0>;
 		qcom,smmu-cfg = <0x1>;
-		qcom,iova-range = <0x0 0x100000 0x0 0x100000>;
+		qcom,iommu-dma-addr-pool = <0x100000 0x100000>;
 		status = "ok";
 	};
 
@@ -1115,19 +1021,18 @@
 		reg = <0x62dc0000 0x2c000>,
 			<0x62d84000 0x2a000>;
 		reg-names = "slimbus_physical", "slimbus_bam_physical";
-		interrupts = <0 163 0>, <0 164 0>;
+		interrupts = <GIC_SPI 163 IRQ_TYPE_LEVEL_HIGH>, <GIC_SPI 164 IRQ_TYPE_LEVEL_HIGH>;
 		interrupt-names = "slimbus_irq", "slimbus_bam_irq";
 		qcom,apps-ch-pipes = <0x7c0000>;
 		qcom,ea-pc = <0x300>;
 		status = "disabled";
 		qcom,iommu-s1-bypass;
 
-		iommu_slim_aud_ctrl_cb: qcom,iommu_slim_ctrl_cb {
-			compatible = "qcom,iommu-slim-ctrl-cb";
-			iommus = <&apps_smmu 0x1be6 0x8>,
-				 <&apps_smmu 0x1bed 0x2>,
-				 <&apps_smmu 0x1bf0 0x1>;
-		};
+		iommus = <&apps_smmu 0x1be6 0x8>,
+			 <&apps_smmu 0x1bed 0x2>,
+			 <&apps_smmu 0x1bf0 0x1>;
+		qcom,iommu-dma-addr-pool = <0x40000000 0xc0000000>;
+		qcom,iommu-dma = "atomic";
 
 	};
 
@@ -1137,15 +1042,14 @@
 		reg = <0x62e40000 0x2c000>,
 			<0x62e04000 0x20000>;
 		reg-names = "slimbus_physical", "slimbus_bam_physical";
-		interrupts = <0 291 0>, <0 292 0>;
+		interrupts = <GIC_SPI 291 IRQ_TYPE_LEVEL_HIGH>, <GIC_SPI 292 IRQ_TYPE_LEVEL_HIGH>;
 		interrupt-names = "slimbus_irq", "slimbus_bam_irq";
 		status = "ok";
 		qcom,iommu-s1-bypass;
 
-		iommu_slim_qca_ctrl_cb: qcom,iommu_slim_ctrl_cb {
-			compatible = "qcom,iommu-slim-ctrl-cb";
-			iommus = <&apps_smmu 0x1bf3 0x0>;
-		};
+		iommus = <&apps_smmu 0x1bf3 0x0>;
+		qcom,iommu-dma-addr-pool = <0x40000000 0xc0000000>;
+		qcom,iommu-dma = "atomic";
 
 		/* Slimbus Slave DT for WCN3990 */
 		btfmslim_codec: wcn3990 {
@@ -1160,8 +1064,8 @@
 		compatible = "qcom,msm-watchdog";
 		reg = <0x17c10000 0x1000>;
 		reg-names = "wdt-base";
-		interrupts = <GIC_SPI 0 IRQ_TYPE_NONE>,
-			     <GIC_SPI 1 IRQ_TYPE_NONE>;
+		interrupts = <GIC_SPI 0 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 1 IRQ_TYPE_LEVEL_HIGH>;
 		qcom,bark-time = <11000>;
 		qcom,pet-time = <9360>;
 		qcom,ipi-ping;
@@ -1389,7 +1293,7 @@
 		      <0xc263000 0x1ff>;
 		reg-names = "tsens_srot_physical",
 			    "tsens_tm_physical";
-		interrupts = <0 506 0>, <0 508 0>;
+		interrupts = <GIC_SPI 506 IRQ_TYPE_LEVEL_HIGH>, <GIC_SPI 508 IRQ_TYPE_LEVEL_HIGH>;
 		interrupt-names = "tsens-upper-lower", "tsens-critical";
 		tsens-reinit-wa;
 		#thermal-sensor-cells = <1>;
@@ -1401,39 +1305,17 @@
 		      <0xc265000 0x1ff>;
 		reg-names = "tsens_srot_physical",
 			    "tsens_tm_physical";
-		interrupts = <0 507 0>, <0 509 0>;
+		interrupts = <GIC_SPI 507 IRQ_TYPE_LEVEL_HIGH>, <GIC_SPI 509 IRQ_TYPE_LEVEL_HIGH>;
 		interrupt-names = "tsens-upper-lower", "tsens-critical";
 		tsens-reinit-wa;
 		#thermal-sensor-cells = <1>;
 	};
 
-	qcom,llcc@9200000 {
-		compatible = "qcom,llcc-core", "syscon", "simple-mfd";
-		reg = <0x9200000 0x450000>;
-		reg-names = "llcc_base";
-		qcom,llcc-banks-off = <0x0 0x80000>;
-		qcom,llcc-broadcast-off = <0x400000>;
-
-		llcc: qcom,sdmmagpie-llcc {
-			compatible = "qcom,sdmmagpie-llcc";
-			#cache-cells = <1>;
-			max-slices = <32>;
-			cap-based-alloc-and-pwr-collapse;
-		};
-
-		qcom,llcc-perfmon {
-			compatible = "qcom,llcc-perfmon";
-			clocks = <&clock_aop QDSS_CLK>;
-			clock-names = "qdss_clk";
-		};
-
-		qcom,llcc-erp {
-			compatible = "qcom,llcc-erp";
-		};
-
-		qcom,llcc-amon {
-			compatible = "qcom,llcc-amon";
-		};
+	cache-controller@9200000 {
+		compatible = "qcom,sdmmagpie-llcc";
+		reg = <0x9200000 0x100000>, <0x9600000 0x50000>;
+		reg-names = "llcc_base", "llcc_broadcast_base";
+		cap-based-alloc-and-pwr-collapse;
 
 		LLCC_1: llcc_1_dcache {
 			qcom,dump-size = <0x6c000>;
@@ -1444,40 +1326,60 @@
 		};
 	};
 
-	apps_rsc: mailbox@18220000 {
-		compatible = "qcom,tcs-drv";
+	apps_rsc: rsc@18200000 {
+		compatible = "qcom,rpmh-rsc";
 		label = "apps_rsc";
-		reg = <0x18220000 0x100>, <0x18220d00 0x3000>;
-		interrupts = <0 5 0>;
-		#mbox-cells = <1>;
+		reg = <0x18200000 0x10000>,
+		      <0x18210000 0x10000>,
+		      <0x18220000 0x10000>;
+		reg-names = "drv-0", "drv-1", "drv-2";
+		interrupts = <GIC_SPI 3 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 4 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 5 IRQ_TYPE_LEVEL_HIGH>;
+		qcom,tcs-offset = <0xd00>;
 		qcom,drv-id = <2>;
 		qcom,tcs-config = <ACTIVE_TCS  2>,
 				  <SLEEP_TCS   3>,
 				  <WAKE_TCS    3>,
 				  <CONTROL_TCS 1>;
+
+		msm_bus_apps_rsc {
+			compatible = "qcom,msm-bus-rsc";
+			qcom,msm-bus-id = <MSM_BUS_RSC_APPS>;
+		};
+
+		system_pm {
+			compatible = "qcom,system-pm";
+		};
+
+		clock_rpmh: qcom,rpmhclk {
+			compatible = "qcom,sdmmagpie-rpmh-clk";
+			#clock-cells = <1>;
+		};
 	};
 
-	disp_rsc: mailbox@af20000 {
-		compatible = "qcom,tcs-drv";
+	disp_rsc: rsc@af20000 {
+		compatible = "qcom,rpmh-rsc";
 		label = "display_rsc";
-		reg = <0xaf20000 0x100>, <0xaf21c00 0x3000>;
-		interrupts = <0 129 0>;
-		#mbox-cells = <1>;
+		reg = <0xaf20000 0x10000>;
+		reg-names = "drv-0";
+		interrupts = <GIC_SPI 129 IRQ_TYPE_LEVEL_HIGH>;
+		qcom,tcs-offset = <0x1c00>;
 		qcom,drv-id = <0>;
 		qcom,tcs-config = <SLEEP_TCS   1>,
 				  <WAKE_TCS    1>,
 				  <ACTIVE_TCS  2>,
 				  <CONTROL_TCS 0>;
-	};
 
-	system_pm {
-		compatible = "qcom,system-pm";
-		mboxes = <&apps_rsc 0>;
-	};
+		msm_bus_disp_rsc {
+			compatible = "qcom,msm-bus-rsc";
+			qcom,msm-bus-id = <MSM_BUS_RSC_DISP>;
+		};
 
-	cmd_db: qcom,cmd-db@c3f000c {
-		compatible = "qcom,cmd-db";
-		reg = <0xc3f000c 8>;
+		sde_rsc_rpmh {
+			compatible = "qcom,sde-rsc-rpmh";
+			cell-index = <0>;
+		};
 	};
 
 	tcsr_mutex_block: syscon@1f40000 {
@@ -1523,6 +1425,7 @@
 	qcom,msm_fastrpc {
 		compatible = "qcom,msm-fastrpc-compute";
 		qcom,rpc-latency-us = <611>;
+		qcom,qos-cores = <0 1 2 3 4 5>;
 		qcom,adsp-remoteheap-vmid = <22 37>;
 		qcom,fastrpc-adsp-audio-pdr;
 		qcom,fastrpc-adsp-sensors-pdr;
@@ -1532,6 +1435,8 @@
 			label = "cdsprpc-smd";
 			iommus = <&apps_smmu 0x1421 0x0>,
 				 <&apps_smmu 0x1441 0x0>;
+			qcom,iommu-dma-addr-pool = <0x80000000 0x78000000>;
+			qcom,iommu-faults = "stall-disable", "HUPCF";
 			dma-coherent;
 		};
 
@@ -1540,6 +1445,8 @@
 			label = "cdsprpc-smd";
 			iommus = <&apps_smmu 0x1422 0x0>,
 				 <&apps_smmu 0x1442 0x0>;
+			qcom,iommu-dma-addr-pool = <0x80000000 0x78000000>;
+			qcom,iommu-faults = "stall-disable", "HUPCF";
 			dma-coherent;
 		};
 
@@ -1548,6 +1455,8 @@
 			label = "cdsprpc-smd";
 			iommus = <&apps_smmu 0x1423 0x0>,
 				 <&apps_smmu 0x1443 0x0>;
+			qcom,iommu-dma-addr-pool = <0x80000000 0x78000000>;
+			qcom,iommu-faults = "stall-disable", "HUPCF";
 			dma-coherent;
 		};
 
@@ -1556,6 +1465,8 @@
 			label = "cdsprpc-smd";
 			iommus = <&apps_smmu 0x1424 0x0>,
 				 <&apps_smmu 0x1444 0x0>;
+			qcom,iommu-dma-addr-pool = <0x80000000 0x78000000>;
+			qcom,iommu-faults = "stall-disable", "HUPCF";
 			dma-coherent;
 		};
 
@@ -1564,6 +1475,8 @@
 			label = "cdsprpc-smd";
 			iommus = <&apps_smmu 0x1425 0x0>,
 				 <&apps_smmu 0x1445 0x0>;
+			qcom,iommu-dma-addr-pool = <0x80000000 0x78000000>;
+			qcom,iommu-faults = "stall-disable", "HUPCF";
 			dma-coherent;
 		};
 
@@ -1571,6 +1484,8 @@
 			compatible = "qcom,msm-fastrpc-compute-cb";
 			label = "cdsprpc-smd";
 			iommus = <&apps_smmu 0x1406 0x0060>;
+			qcom,iommu-dma-addr-pool = <0x80000000 0x78000000>;
+			qcom,iommu-faults = "stall-disable", "HUPCF";
 			dma-coherent;
 		};
 
@@ -1579,6 +1494,9 @@
 			label = "cdsprpc-smd";
 			qcom,secure-context-bank;
 			iommus = <&apps_smmu 0x1409 0x0060>;
+			qcom,iommu-dma-addr-pool = <0x60000000 0x78000000>;
+			qcom,iommu-faults = "stall-disable", "HUPCF";
+			qcom,iommu-vmid = <0xA>;	/* VMID_CP_PIXEL */
 			dma-coherent;
 		};
 
@@ -1586,6 +1504,8 @@
 			compatible = "qcom,msm-fastrpc-compute-cb";
 			label = "adsprpc-smd";
 			iommus = <&apps_smmu 0x1B23 0x0>;
+			qcom,iommu-dma-addr-pool = <0x80000000 0x78000000>;
+			qcom,iommu-faults = "stall-disable", "HUPCF";
 			dma-coherent;
 		};
 
@@ -1593,6 +1513,8 @@
 			compatible = "qcom,msm-fastrpc-compute-cb";
 			label = "adsprpc-smd";
 			iommus = <&apps_smmu 0x1B24 0x0>;
+			qcom,iommu-dma-addr-pool = <0x80000000 0x78000000>;
+			qcom,iommu-faults = "stall-disable", "HUPCF";
 			dma-coherent;
 		};
 
@@ -1600,6 +1522,8 @@
 			compatible = "qcom,msm-fastrpc-compute-cb";
 			label = "adsprpc-smd";
 			iommus = <&apps_smmu 0x1B25 0x0>;
+			qcom,iommu-dma-addr-pool = <0x80000000 0x78000000>;
+			qcom,iommu-faults = "stall-disable", "HUPCF";
 			dma-coherent;
 		};
 
@@ -1607,6 +1531,8 @@
 			compatible = "qcom,msm-fastrpc-compute-cb";
 			label = "adsprpc-smd";
 			iommus = <&apps_smmu 0x1B26 0x0>;
+			qcom,iommu-dma-addr-pool = <0x80000000 0x78000000>;
+			qcom,iommu-faults = "stall-disable", "HUPCF";
 			dma-coherent;
 		};
 
@@ -1614,6 +1540,8 @@
 			compatible = "qcom,msm-fastrpc-compute-cb";
 			label = "adsprpc-smd";
 			iommus = <&apps_smmu 0x1B27 0x0>;
+			qcom,iommu-dma-addr-pool = <0x80000000 0x78000000>;
+			qcom,iommu-faults = "stall-disable", "HUPCF";
 			dma-coherent;
 		};
 
@@ -1621,6 +1549,8 @@
 			compatible = "qcom,msm-fastrpc-compute-cb";
 			label = "adsprpc-smd";
 			iommus = <&apps_smmu 0x1B28 0x0>;
+			qcom,iommu-dma-addr-pool = <0x80000000 0x78000000>;
+			qcom,iommu-faults = "stall-disable", "HUPCF";
 			shared-cb = <3>;
 			dma-coherent;
 		};
@@ -2055,31 +1985,31 @@
 		qcom,msm-bus,num-paths = <2>;
 		qcom,msm-bus,vectors-KBps =
 			/* No vote */
-			<150 512 0 0>, <1 806 0 0>,
+			<150 512 0 0>, <MSM_BUS_MASTER_AMPSS_M0 MSM_BUS_SLAVE_EMMC_CFG 0 0>,
 			/* 400 KB/s*/
 			<150 512 1000 2000>,
-			<1 806 2000 4000>,
+			<MSM_BUS_MASTER_AMPSS_M0 MSM_BUS_SLAVE_EMMC_CFG 2000 4000>,
 			/* 20 MB/s */
 			<150 512 25000 50000>,
-			<1 806 20000 40000>,
+			<MSM_BUS_MASTER_AMPSS_M0 MSM_BUS_SLAVE_EMMC_CFG 20000 40000>,
 			/* 25 MB/s */
 			<150 512 50000 100000>,
-			<1 806 30000 60000>,
+			<MSM_BUS_MASTER_AMPSS_M0 MSM_BUS_SLAVE_EMMC_CFG 30000 60000>,
 			/* 50 MB/s */
 			<150 512 80000 150000>,
-			<1 806 40000 80000>,
+			<MSM_BUS_MASTER_AMPSS_M0 MSM_BUS_SLAVE_EMMC_CFG 40000 80000>,
 			/* 100 MB/s */
 			<150 512 100000 200000>,
-			<1 806 50000 100000>,
+			<MSM_BUS_MASTER_AMPSS_M0 MSM_BUS_SLAVE_EMMC_CFG 50000 100000>,
 			/* 200 MB/s */
 			<150 512 150000 250000>,
-			<1 806 80000 120000>,
+			<MSM_BUS_MASTER_AMPSS_M0 MSM_BUS_SLAVE_EMMC_CFG 80000 120000>,
 			/* 400 MB/s */
 			<150 512 261438 2718822>,
-			<1 806 300000 1359411>,
+			<MSM_BUS_MASTER_AMPSS_M0 MSM_BUS_SLAVE_EMMC_CFG 300000 1359411>,
 			/* Max. bandwidth */
 			<150 512 1338562 4096000>,
-			<1 806 1338562 4096000>;
+			<MSM_BUS_MASTER_AMPSS_M0 MSM_BUS_SLAVE_EMMC_CFG 1338562 4096000>;
 		qcom,bus-bw-vectors-bps = <0 400000 20000000 25000000 50000000
 			100750000 200000000 400000000 4294967295>;
 
@@ -2209,32 +2139,9 @@
 		clock-names = "iface_clk";
 	};
 
-	ufs_ice: ufsice@1d90000 {
-		compatible = "qcom,ice";
-		reg = <0x1d90000 0x8000>;
-		qcom,enable-ice-clk;
-		clock-names = "ufs_core_clk", "bus_clk",
-				"iface_clk", "ice_core_clk";
-		clocks = <&clock_gcc GCC_UFS_PHY_AXI_CLK>,
-			 <&clock_gcc GCC_UFS_MEM_CLKREF_CLK>,
-			 <&clock_gcc GCC_UFS_PHY_AHB_CLK>,
-			 <&clock_gcc GCC_UFS_PHY_ICE_CORE_CLK>;
-		qcom,op-freq-hz = <0>, <0>, <0>, <300000000>;
-		vdd-hba-supply = <&ufs_phy_gdsc>;
-		qcom,msm-bus,name = "ufs_ice_noc";
-		qcom,msm-bus,num-cases = <2>;
-		qcom,msm-bus,num-paths = <1>;
-		qcom,msm-bus,vectors-KBps =
-				<1 650 0 0>,    /* No vote */
-				<1 650 1000 0>; /* Max. bandwidth */
-		qcom,bus-vector-names = "MIN",
-					"MAX";
-		qcom,instance-type = "ufs";
-	};
-
 	ufsphy_mem: ufsphy_mem@1d87000 {
-		reg = <0x1d87000 0xddc>; /* PHY regs */
-		reg-names = "phy_mem";
+		reg = <0x1d87000 0xddc>, <0x1d90000 0x8000>; /* PHY regs */
+		reg-names = "phy_mem", "ufs_ice";
 		#phy-cells = <0>;
 
 		lanes-per-direction = <1>;
@@ -2253,10 +2160,9 @@
 		compatible = "qcom,ufshc";
 		reg = <0x1d84000 0x3000>, <0x1d90000 0x8000>;
 		reg-names = "ufs_mem", "ufs_ice";
-		interrupts = <0 265 0>;
+		interrupts = <GIC_SPI 265 IRQ_TYPE_LEVEL_HIGH>;
 		phys = <&ufsphy_mem>;
 		phy-names = "ufsphy";
-		ufs-qcom-crypto = <&ufs_ice>;
 
 		lanes-per-direction = <1>;
 		dev-ref-clk-freq = <0>; /* 19.2 MHz */
@@ -2364,11 +2270,11 @@
 		qcom,complete-ramdump;
 
 		/* Inputs from lpass */
-		interrupts-extended = <&pdc GIC_SPI 162 IRQ_TYPE_EDGE_RISING>,
-				      <&adsp_smp2p_in 0 0>,
-				      <&adsp_smp2p_in 1 0>,
-				      <&adsp_smp2p_in 2 0>,
-				      <&adsp_smp2p_in 3 0>;
+		interrupts-extended = <&intc GIC_SPI 162 IRQ_TYPE_EDGE_RISING>,
+				      <&adsp_smp2p_in 0 IRQ_TYPE_LEVEL_HIGH>,
+				      <&adsp_smp2p_in 1 IRQ_TYPE_LEVEL_HIGH>,
+				      <&adsp_smp2p_in 2 IRQ_TYPE_LEVEL_HIGH>,
+				      <&adsp_smp2p_in 3 IRQ_TYPE_LEVEL_HIGH>;
 
 		interrupt-names = "qcom,wdog",
 				  "qcom,err-fatal",
@@ -2397,7 +2303,7 @@
 		reg = <0x1de0000 0x20000>,
 			<0x1dc4000 0x24000>;
 		reg-names = "crypto-base","crypto-bam-base";
-		interrupts = <0 272 0>;
+		interrupts = <GIC_SPI 272 IRQ_TYPE_LEVEL_HIGH>;
 		qcom,bam-pipe-pair = <3>;
 		qcom,ce-hw-instance = <0>;
 		qcom,ce-device = <0>;
@@ -2413,6 +2319,7 @@
 		qcom,no-clock-support;
 		iommus = <&apps_smmu 0x0506 0x0011>,
 			 <&apps_smmu 0x0516 0x0011>;
+		qcom,iommu-dma = "atomic";
 	};
 
 	qcom_msmhdcp: qcom,msm_hdcp {
@@ -2424,7 +2331,7 @@
 		reg = <0x1de0000 0x20000>,
 			 <0x1dc4000 0x24000>;
 		reg-names = "crypto-base","crypto-bam-base";
-		interrupts = <0 272 0>;
+		interrupts = <GIC_SPI 272 IRQ_TYPE_LEVEL_HIGH>;
 		qcom,bam-pipe-pair = <2>;
 		qcom,ce-hw-instance = <0>;
 		qcom,ce-device = <0>;
@@ -2447,6 +2354,7 @@
 		qcom,no-clock-support;
 		iommus = <&apps_smmu 0x0504 0x0011>,
 			<&apps_smmu 0x0514 0x0011>;
+		qcom,iommu-dma = "atomic";
 	};
 
 	qcom_tzlog: tz-log@146aa720 {
@@ -2466,7 +2374,7 @@
 			<0xc40a000 0x26000>;
 		reg-names = "core", "chnls", "obsrvr", "intr", "cnfg";
 		interrupt-names = "periph_irq";
-		interrupts = <GIC_SPI 481 IRQ_TYPE_NONE>;
+		interrupts = <GIC_SPI 481 IRQ_TYPE_LEVEL_HIGH>;
 		qcom,ee = <0>;
 		qcom,channel = <0>;
 		#address-cells = <1>;
@@ -2501,11 +2409,11 @@
 		qcom,complete-ramdump;
 
 		/* Inputs from turing */
-		interrupts-extended = <&pdc GIC_SPI 578 IRQ_TYPE_EDGE_RISING>,
-				      <&cdsp_smp2p_in 0 0>,
-				      <&cdsp_smp2p_in 1 0>,
-				      <&cdsp_smp2p_in 2 0>,
-				      <&cdsp_smp2p_in 3 0>;
+		interrupts-extended = <&intc GIC_SPI 578 IRQ_TYPE_EDGE_RISING>,
+				      <&cdsp_smp2p_in 0 IRQ_TYPE_LEVEL_HIGH>,
+				      <&cdsp_smp2p_in 1 IRQ_TYPE_LEVEL_HIGH>,
+				      <&cdsp_smp2p_in 2 IRQ_TYPE_LEVEL_HIGH>,
+				      <&cdsp_smp2p_in 3 IRQ_TYPE_LEVEL_HIGH>;
 
 		interrupt-names = "qcom,wdog",
 				  "qcom,err-fatal",
@@ -2555,12 +2463,12 @@
 			<129 512 0 7000000>;
 
 		/* Inputs from mss */
-		interrupts-extended = <&pdc GIC_SPI 266 IRQ_TYPE_EDGE_RISING>,
-				      <&modem_smp2p_in 0 IRQ_TYPE_NONE>,
-				      <&modem_smp2p_in 1 IRQ_TYPE_NONE>,
-				      <&modem_smp2p_in 2 IRQ_TYPE_NONE>,
-				      <&modem_smp2p_in 3 IRQ_TYPE_NONE>,
-				      <&modem_smp2p_in 7 IRQ_TYPE_NONE>;
+		interrupts-extended = <&intc GIC_SPI 266 IRQ_TYPE_EDGE_RISING>,
+				      <&modem_smp2p_in 0 IRQ_TYPE_LEVEL_HIGH>,
+				      <&modem_smp2p_in 1 IRQ_TYPE_LEVEL_HIGH>,
+				      <&modem_smp2p_in 2 IRQ_TYPE_LEVEL_HIGH>,
+				      <&modem_smp2p_in 3 IRQ_TYPE_LEVEL_HIGH>,
+				      <&modem_smp2p_in 7 IRQ_TYPE_LEVEL_HIGH>;
 
 		interrupt-names = "qcom,wdog",
 				  "qcom,err-fatal",
@@ -2604,7 +2512,7 @@
 		memory-region = <&pil_video_mem>;
 	};
 
-	qcom,npu@0x9800000 {
+	qcom,npu@9800000 {
 		compatible = "qcom,pil-tz-generic";
 		reg = <0x9800000 0x800000>;
 
@@ -2617,23 +2525,24 @@
 	icnss: qcom,icnss@18800000 {
 		compatible = "qcom,icnss";
 		reg = <0x18800000 0x800000>,
-		      <0xa0000000 0x10000000>,
 		      <0xb0000000 0x10000>;
-		reg-names = "membase", "smmu_iova_base", "smmu_iova_ipa";
+		reg-names = "membase", "smmu_iova_ipa";
 		iommus = <&apps_smmu 0x0240 0x1>;
-		interrupts = <0 414 0 /* CE0 */ >,
-			     <0 415 0 /* CE1 */ >,
-			     <0 416 0 /* CE2 */ >,
-			     <0 417 0 /* CE3 */ >,
-			     <0 418 0 /* CE4 */ >,
-			     <0 419 0 /* CE5 */ >,
-			     <0 420 0 /* CE6 */ >,
-			     <0 421 0 /* CE7 */ >,
-			     <0 422 0 /* CE8 */ >,
-			     <0 423 0 /* CE9 */ >,
-			     <0 424 0 /* CE10 */ >,
-			     <0 425 0 /* CE11 */ >;
-		qcom,smmu-s1-bypass;
+		qcom,iommu-dma-addr-pool = <0xa0000000 0x10000000>;
+		qcom,iommu-dma = "bypass";
+		qcom,iommu-faults = "stall-disable", "non-fatal";
+		interrupts = <GIC_SPI 414 IRQ_TYPE_LEVEL_HIGH /* CE0 */ >,
+			     <GIC_SPI 415 IRQ_TYPE_LEVEL_HIGH /* CE1 */ >,
+			     <GIC_SPI 416 IRQ_TYPE_LEVEL_HIGH /* CE2 */ >,
+			     <GIC_SPI 417 IRQ_TYPE_LEVEL_HIGH /* CE3 */ >,
+			     <GIC_SPI 418 IRQ_TYPE_LEVEL_HIGH /* CE4 */ >,
+			     <GIC_SPI 419 IRQ_TYPE_LEVEL_HIGH /* CE5 */ >,
+			     <GIC_SPI 420 IRQ_TYPE_LEVEL_HIGH /* CE6 */ >,
+			     <GIC_SPI 421 IRQ_TYPE_LEVEL_HIGH /* CE7 */ >,
+			     <GIC_SPI 422 IRQ_TYPE_LEVEL_HIGH /* CE8 */ >,
+			     <GIC_SPI 423 IRQ_TYPE_LEVEL_HIGH /* CE9 */ >,
+			     <GIC_SPI 424 IRQ_TYPE_LEVEL_HIGH /* CE10 */ >,
+			     <GIC_SPI 425 IRQ_TYPE_LEVEL_HIGH /* CE11 */ >;
 		qcom,wlan-msa-memory = <0x100000>;
 		qcom,wlan-msa-fixed-region = <&wlan_msa_mem>;
 		vdd-cx-mx-supply = <&pm6150_l9>;
@@ -2643,8 +2552,8 @@
 		vdd-3.3-ch1-supply = <&pm6150l_l11>;
 		qcom,vdd-cx-mx-config = <640000 640000>;
 		qcom,smp2p_map_wlan_1_in {
-			interrupts-extended = <&smp2p_wlan_1_in 0 0>,
-					      <&smp2p_wlan_1_in 1 0>;
+			interrupts-extended = <&smp2p_wlan_1_in 0 IRQ_TYPE_LEVEL_HIGH>,
+					      <&smp2p_wlan_1_in 1 IRQ_TYPE_LEVEL_HIGH>;
 			interrupt-names = "qcom,smp2p-force-fatal-error",
 					  "qcom,smp2p-early-crash-ind";
 		};
@@ -2658,7 +2567,6 @@
 	qcom,rmnet-ipa {
 		compatible = "qcom,rmnet-ipa3";
 		qcom,rmnet-ipa-ssr;
-		qcom,ipa-platform-type-msm;
 		qcom,ipa-advertise-sg-support;
 		qcom,ipa-napi-enable;
 	};
@@ -2668,10 +2576,11 @@
 		reg = <0x1e00000 0x34000>,
 		      <0x1e04000 0x2c000>;
 		reg-names = "ipa-base", "gsi-base";
-		interrupts = <0 311 0>, <0 432 0>;
+		interrupts = <GIC_SPI 311 IRQ_TYPE_LEVEL_HIGH>, <GIC_SPI 432 IRQ_TYPE_LEVEL_HIGH>;
 		interrupt-names = "ipa-irq", "gsi-irq";
 		qcom,ipa-hw-ver = <16>; /* IPA core version = IPAv4.2 */
 		qcom,ipa-hw-mode = <0>;
+		qcom,platform-type = <1>; /* MSM platform */
 		qcom,ee = <0>;
 		qcom,use-ipa-tethering-bridge;
 		qcom,modem-cfg-emb-pipe-flt;
@@ -2680,7 +2589,6 @@
 		qcom,ipa-fltrt-not-hashable;
 		qcom,use-64-bit-dma-mask;
 		qcom,arm-smmu;
-		qcom,smmu-fast-map;
 		qcom,use-ipa-pm;
 		qcom,bandwidth-vote-for-ipa;
 		qcom,ipa-endp-delay-wa;
@@ -2727,13 +2635,13 @@
 
 		qcom,smp2p_map_ipa_1_in {
 			compatible = "qcom,smp2p-map-ipa-1-in";
-			interrupts-extended = <&smp2p_ipa_1_in 0 0>;
+			interrupts-extended = <&smp2p_ipa_1_in 0 IRQ_TYPE_LEVEL_HIGH>;
 			interrupt-names = "ipa-smp2p-in";
 		};
 	};
 
 	llcc_pmu: llcc-pmu@90cc000 {
-		compatible = "qcom,qcom-llcc-pmu";
+		compatible = "qcom,llcc-pmu-ver1";
 		reg = <0x090cc000 0x300>;
 		reg-names = "lagg-base";
 	};
@@ -2815,53 +2723,6 @@
 		BW_OPP_ENTRY(1804, 4); /* 6881 MB/s */
 	};
 
-	cdsp_cdsp_l3_lat: qcom,cdsp-cdsp-l3-lat {
-		compatible = "devfreq-simple-dev";
-		clock-names = "devfreq_clk";
-		clocks = <&clock_cpucc L3_MISC_VOTE_CLK>;
-		governor = "powersave";
-	};
-
-	cpu0_cpu_l3_lat: qcom,cpu0-cpu-l3-lat {
-		compatible = "devfreq-simple-dev";
-		clock-names = "devfreq_clk";
-		clocks = <&clock_cpucc L3_CLUSTER0_VOTE_CLK>;
-		governor = "performance";
-	};
-
-	cpu0_cpu_l3_latmon: qcom,cpu0-cpu-l3-latmon {
-		compatible = "qcom,arm-memlat-mon";
-		qcom,cpulist = <&CPU0 &CPU1 &CPU2 &CPU3 &CPU4 &CPU5>;
-		qcom,target-dev = <&cpu0_cpu_l3_lat>;
-		qcom,cachemiss-ev = <0x17>;
-		qcom,core-dev-table =
-			<  768000  300000000 >,
-			< 1017600  556800000 >,
-			< 1248000  768000000 >,
-			< 1497000  940800000 >,
-			< 1804800 1459200000 >;
-	};
-
-	cpu6_cpu_l3_lat: qcom,cpu6-cpu-l3-lat {
-		compatible = "devfreq-simple-dev";
-		clock-names = "devfreq_clk";
-		clocks = <&clock_cpucc L3_CLUSTER1_VOTE_CLK>;
-		governor = "performance";
-	};
-
-	cpu6_cpu_l3_latmon: qcom,cpu6-cpu-l3-latmon {
-		compatible = "qcom,arm-memlat-mon";
-		qcom,cpulist = <&CPU6 &CPU7>;
-		qcom,target-dev = <&cpu6_cpu_l3_lat>;
-		qcom,cachemiss-ev = <0x17>;
-		qcom,core-dev-table =
-			< 1094000  556800000 >,
-			< 1324000  768000000 >,
-			< 1708800 1190400000 >,
-			< 1939000 1382400000 >,
-			< 2438400 1459200000 >;
-	};
-
 	cpu0_cpu_llcc_lat: qcom,cpu0-cpu-llcc-lat {
 		compatible = "qcom,devbw";
 		governor = "performance";
@@ -2869,17 +2730,6 @@
 			<MSM_BUS_MASTER_AMPSS_M0 MSM_BUS_SLAVE_LLCC>;
 		qcom,active-only;
 		operating-points-v2 = <&llcc_bw_opp_table>;
-	};
-
-	cpu0_cpu_llcc_latmon: qcom,cpu0-cpu-llcc-latmon {
-		compatible = "qcom,arm-memlat-mon";
-		qcom,cpulist = <&CPU0 &CPU1 &CPU2 &CPU3 &CPU4 &CPU5>;
-		qcom,target-dev = <&cpu0_cpu_llcc_lat>;
-		qcom,cachemiss-ev = <0x2A>;
-		qcom,core-dev-table =
-			< 1324000 MHZ_TO_MBPS(300, 16) >,
-			< 1497000 MHZ_TO_MBPS(466, 16) >,
-			< 1804800 MHZ_TO_MBPS(600, 16) >;
 	};
 
 	cpu6_cpu_llcc_lat: qcom,cpu6-cpu-llcc-lat {
@@ -2891,19 +2741,6 @@
 		operating-points-v2 = <&llcc_bw_opp_table>;
 	};
 
-	cpu6_cpu_llcc_latmon: qcom,cpu6-cpu-llcc-latmon {
-		compatible = "qcom,arm-memlat-mon";
-		qcom,cpulist = <&CPU6 &CPU7>;
-		qcom,target-dev = <&cpu6_cpu_llcc_lat>;
-		qcom,cachemiss-ev = <0x2A>;
-		qcom,core-dev-table =
-			<  806000 MHZ_TO_MBPS(300, 16) >,
-			< 1094000 MHZ_TO_MBPS(466, 16) >,
-			< 1324000 MHZ_TO_MBPS(600, 16) >,
-			< 1708800 MHZ_TO_MBPS(806, 16) >,
-			< 2438400 MHZ_TO_MBPS(933, 16) >;
-	};
-
 	cpu0_llcc_ddr_lat: qcom,cpu0-llcc-ddr-lat {
 		compatible = "qcom,devbw";
 		governor = "performance";
@@ -2911,19 +2748,6 @@
 			<MSM_BUS_MASTER_LLCC MSM_BUS_SLAVE_EBI_CH0>;
 		qcom,active-only;
 		operating-points-v2 = <&ddr_bw_opp_table>;
-	};
-
-	cpu0_llcc_ddr_latmon: qcom,cpu0-llcc-ddr-latmon {
-		compatible = "qcom,arm-memlat-mon";
-		qcom,cpulist = <&CPU0 &CPU1 &CPU2 &CPU3 &CPU4 &CPU5>;
-		qcom,target-dev = <&cpu0_llcc_ddr_lat>;
-		qcom,cachemiss-ev = <0x1000>;
-		qcom,core-dev-table =
-			<  768000 MHZ_TO_MBPS( 300, 4) >,
-			< 1017600 MHZ_TO_MBPS( 451, 4) >,
-			< 1248000 MHZ_TO_MBPS( 547, 4) >,
-			< 1497000 MHZ_TO_MBPS( 768, 4) >,
-			< 1804800 MHZ_TO_MBPS(1017, 4) >;
 	};
 
 	cpu6_llcc_ddr_lat: qcom,cpu6-llcc-ddr-lat {
@@ -2935,19 +2759,6 @@
 		operating-points-v2 = <&ddr_bw_opp_table>;
 	};
 
-	cpu6_llcc_ddr_latmon: qcom,cpu6-llcc-ddr-latmon {
-		compatible = "qcom,arm-memlat-mon";
-		qcom,cpulist = <&CPU6 &CPU7>;
-		qcom,target-dev = <&cpu6_llcc_ddr_lat>;
-		qcom,cachemiss-ev = <0x1000>;
-		qcom,core-dev-table =
-			<  806000 MHZ_TO_MBPS( 451, 4) >,
-			< 1094000 MHZ_TO_MBPS( 547, 4) >,
-			< 1324000 MHZ_TO_MBPS(1017, 4) >,
-			< 1708800 MHZ_TO_MBPS(1555, 4) >,
-			< 2438400 MHZ_TO_MBPS(1804, 4) >;
-	};
-
 	cpu0_cpu_ddr_latfloor: qcom,cpu0-cpu-ddr-latfloor {
 		compatible = "qcom,devbw";
 		governor = "performance";
@@ -2955,17 +2766,6 @@
 			<MSM_BUS_MASTER_LLCC MSM_BUS_SLAVE_EBI_CH0>;
 		qcom,active-only;
 		operating-points-v2 = <&ddr_bw_opp_table>;
-	};
-
-	cpu0_computemon: qcom,cpu0-computemon {
-		compatible = "qcom,arm-cpu-mon";
-		qcom,cpulist = <&CPU0 &CPU1 &CPU2 &CPU3 &CPU4 &CPU5>;
-		qcom,target-dev = <&cpu0_cpu_ddr_latfloor>;
-		qcom,core-dev-table =
-			<  768000 MHZ_TO_MBPS( 300, 4) >,
-			< 1248000 MHZ_TO_MBPS( 451, 4) >,
-			< 1497000 MHZ_TO_MBPS( 547, 4) >,
-			< 1804800 MHZ_TO_MBPS( 768,4) >;
 	};
 
 	cpu6_cpu_ddr_latfloor: qcom,cpu6-cpu-ddr-latfloor {
@@ -2977,16 +2777,132 @@
 		operating-points-v2 = <&ddr_bw_opp_table>;
 	};
 
-	cpu6_computemon: qcom,cpu6-computemon {
-		compatible = "qcom,arm-cpu-mon";
+	qcom,devfreq-l3 {
+		compatible = "qcom,devfreq-fw";
+		reg = <0x18321000 0x4>, <0x18321110 0x500>, <0x18321920 0x4>;
+		reg-names = "en-base", "ftbl-base", "perf-base";
+		qcom,ftbl-row-size = <32>;
+
+		cpu0_cpu_l3_lat: qcom,cpu0-cpu-l3-lat {
+			compatible = "qcom,devfreq-fw-voter";
+		};
+
+		cpu6_cpu_l3_lat: qcom,cpu6-cpu-l3-lat {
+			compatible = "qcom,devfreq-fw-voter";
+		};
+
+		cdsp_cdsp_l3_lat: qcom,cdsp-cdsp-l3-lat {
+			compatible = "qcom,devfreq-fw-voter";
+		};
+	};
+
+	cpu0_memlat_cpugrp: qcom,cpu0-cpugrp {
+		compatible = "qcom,arm-memlat-cpugrp";
+		qcom,cpulist = <&CPU0 &CPU1 &CPU2 &CPU3 &CPU4 &CPU5>;
+
+		cpu0_cpu_l3_latmon: qcom,cpu0-cpu-l3-latmon {
+			compatible = "qcom,arm-memlat-mon";
+			qcom,cpulist = <&CPU0 &CPU1 &CPU2 &CPU3 &CPU4 &CPU5>;
+			qcom,target-dev = <&cpu0_cpu_l3_lat>;
+			qcom,cachemiss-ev = <0x17>;
+			qcom,core-dev-table =
+				<  768000  300000000 >,
+				< 1017600  556800000 >,
+				< 1248000  768000000 >,
+				< 1497000  940800000 >,
+				< 1804800 1459200000 >;
+		};
+
+		cpu0_cpu_llcc_latmon: qcom,cpu0-cpu-llcc-latmon {
+			compatible = "qcom,arm-memlat-mon";
+			qcom,cpulist = <&CPU0 &CPU1 &CPU2 &CPU3 &CPU4 &CPU5>;
+			qcom,target-dev = <&cpu0_cpu_llcc_lat>;
+			qcom,cachemiss-ev = <0x2A>;
+			qcom,core-dev-table =
+				< 1324000 MHZ_TO_MBPS(300, 16) >,
+				< 1497000 MHZ_TO_MBPS(466, 16) >,
+				< 1804800 MHZ_TO_MBPS(600, 16) >;
+		};
+
+		cpu0_llcc_ddr_latmon: qcom,cpu0-llcc-ddr-latmon {
+			compatible = "qcom,arm-memlat-mon";
+			qcom,cpulist = <&CPU0 &CPU1 &CPU2 &CPU3 &CPU4 &CPU5>;
+			qcom,target-dev = <&cpu0_llcc_ddr_lat>;
+			qcom,cachemiss-ev = <0x1000>;
+			qcom,core-dev-table =
+				<  768000 MHZ_TO_MBPS( 300, 4) >,
+				< 1017600 MHZ_TO_MBPS( 451, 4) >,
+				< 1248000 MHZ_TO_MBPS( 547, 4) >,
+				< 1497000 MHZ_TO_MBPS( 768, 4) >,
+				< 1804800 MHZ_TO_MBPS(1017, 4) >;
+		};
+
+		cpu0_computemon: qcom,cpu0-computemon {
+			compatible = "qcom,arm-compute-mon";
+			qcom,cpulist = <&CPU0 &CPU1 &CPU2 &CPU3 &CPU4 &CPU5>;
+			qcom,target-dev = <&cpu0_cpu_ddr_latfloor>;
+			qcom,core-dev-table =
+				<  768000 MHZ_TO_MBPS( 300, 4) >,
+				< 1248000 MHZ_TO_MBPS( 451, 4) >,
+				< 1497000 MHZ_TO_MBPS( 547, 4) >,
+				< 1804800 MHZ_TO_MBPS( 768,4) >;
+		};
+	};
+
+	cpu6_memlat_cpugrp: qcom,cpu6-cpugrp {
+		compatible = "qcom,arm-memlat-cpugrp";
 		qcom,cpulist = <&CPU6 &CPU7>;
-		qcom,target-dev = <&cpu6_cpu_ddr_latfloor>;
-		qcom,core-dev-table =
-			< 1094000 MHZ_TO_MBPS( 300, 4) >,
-			< 1324000 MHZ_TO_MBPS( 547, 4) >,
-			< 1552200 MHZ_TO_MBPS( 768, 4) >,
-			< 1708000 MHZ_TO_MBPS(1017, 4) >,
-			< 2438400 MHZ_TO_MBPS(1804, 4) >;
+
+		cpu6_cpu_l3_latmon: qcom,cpu6-cpu-l3-latmon {
+			compatible = "qcom,arm-memlat-mon";
+			qcom,cpulist = <&CPU6 &CPU7>;
+			qcom,target-dev = <&cpu6_cpu_l3_lat>;
+			qcom,cachemiss-ev = <0x17>;
+			qcom,core-dev-table =
+				< 1094000  556800000 >,
+				< 1324000  768000000 >,
+				< 1708800 1190400000 >,
+				< 1939000 1382400000 >,
+				< 2438400 1459200000 >;
+		};
+
+		cpu6_cpu_llcc_latmon: qcom,cpu6-cpu-llcc-latmon {
+			compatible = "qcom,arm-memlat-mon";
+			qcom,cpulist = <&CPU6 &CPU7>;
+			qcom,target-dev = <&cpu6_cpu_llcc_lat>;
+			qcom,cachemiss-ev = <0x2A>;
+			qcom,core-dev-table =
+				<  806000 MHZ_TO_MBPS(300, 16) >,
+				< 1094000 MHZ_TO_MBPS(466, 16) >,
+				< 1324000 MHZ_TO_MBPS(600, 16) >,
+				< 1708800 MHZ_TO_MBPS(806, 16) >,
+				< 2438400 MHZ_TO_MBPS(933, 16) >;
+		};
+
+		cpu6_llcc_ddr_latmon: qcom,cpu6-llcc-ddr-latmon {
+			compatible = "qcom,arm-memlat-mon";
+			qcom,cpulist = <&CPU6 &CPU7>;
+			qcom,target-dev = <&cpu6_llcc_ddr_lat>;
+			qcom,cachemiss-ev = <0x1000>;
+			qcom,core-dev-table =
+				<  806000 MHZ_TO_MBPS( 451, 4) >,
+				< 1094000 MHZ_TO_MBPS( 547, 4) >,
+				< 1324000 MHZ_TO_MBPS(1017, 4) >,
+				< 1708800 MHZ_TO_MBPS(1555, 4) >,
+				< 2438400 MHZ_TO_MBPS(1804, 4) >;
+		};
+
+		cpu6_computemon: qcom,cpu6-computemon {
+			compatible = "qcom,arm-compute-mon";
+			qcom,cpulist = <&CPU6 &CPU7>;
+			qcom,target-dev = <&cpu6_cpu_ddr_latfloor>;
+			qcom,core-dev-table =
+				< 1094000 MHZ_TO_MBPS( 300, 4) >,
+				< 1324000 MHZ_TO_MBPS( 547, 4) >,
+				< 1552200 MHZ_TO_MBPS( 768, 4) >,
+				< 1708000 MHZ_TO_MBPS(1017, 4) >,
+				< 2438400 MHZ_TO_MBPS(1804, 4) >;
+		};
 	};
 
 	npu_npu_ddr_bw: qcom,npu-npu-ddr-bw {
@@ -3009,26 +2925,26 @@
 
 	ipa_smmu_ap: ipa_smmu_ap {
 		compatible = "qcom,ipa-smmu-ap-cb";
-		qcom,smmu-s1-bypass;
 		iommus = <&apps_smmu 0x520 0x0>;
-		qcom,iova-mapping = <0x20000000 0x40000000>;
+		qcom,iommu-dma-addr-pool = <0x20000000 0x40000000>;
+		qcom,iommu-dma = "bypass";
 		/* modem tables in IMEM */
 		qcom,additional-mapping = <0x146A8000 0x146A8000 0x2000>;
 	};
 
 	ipa_smmu_wlan: ipa_smmu_wlan {
 		compatible = "qcom,ipa-smmu-wlan-cb";
-		qcom,smmu-s1-bypass;
 		iommus = <&apps_smmu 0x521 0x0>;
 		/* ipa-uc ram */
 		qcom,additional-mapping = <0x1e60000 0x1e60000 0x80000>;
+		qcom,iommu-dma = "bypass";
 	};
 
 	ipa_smmu_uc: ipa_smmu_uc {
 		compatible = "qcom,ipa-smmu-uc-cb";
-		qcom,smmu-s1-bypass;
 		iommus = <&apps_smmu 0x522 0x0>;
-		qcom,iova-mapping = <0x40400000 0x1fc00000>;
+		qcom,iommu-dma-addr-pool = <0x40400000 0x1fc00000>;
+		qcom,iommu-dma = "bypass";
 	};
 
 	qcom,ipa_fws {
@@ -3085,7 +3001,7 @@
 #include "sdmmagpie-sde-pll.dtsi"
 #include "sdmmagpie-sde.dtsi"
 #include "sdmmagpie-camera.dtsi"
-#include "msm-rdbg.dtsi"
+#include "msm-rdbg-sm8150.dtsi"
 #include "msm-qvr-external.dtsi"
 
 &pcie_0_gdsc {
@@ -3221,7 +3137,6 @@
 #include "sdmmagpie-pinctrl.dtsi"
 #include "pm8009.dtsi"
 #include "sdmmagpie-regulator.dtsi"
-#include "sdmmagpie-camera.dtsi"
 #include "sdmmagpie-usb.dtsi"
 #include "sdmmagpie-thermal.dtsi"
 

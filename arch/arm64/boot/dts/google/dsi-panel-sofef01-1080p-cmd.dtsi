@@ -11,7 +11,7 @@
  */
 
 &mdss_mdp {
-	dsi_sofef01_sdc_1080p_cmd: qcom,mdss_dsi_sofef01_sdc_1080p_cmd {
+	dsi_sofef01_sdc_1080p_cmd: dsi_sofef01_sdc_1080p_cmd_display {
 		compatible = "google,dsi_binned_lp";
 		qcom,mdss-dsi-panel-name = "sofef01 cmd mode dsi sdc panel";
 		google,mdss-dsi-panel-vendor = "SAMSUNG";

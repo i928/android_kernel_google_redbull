@@ -13,25 +13,70 @@
 
 #include <dt-bindings/thermal/thermal.h>
 
-&clock_cpucc {
+&cpufreq_hw {
 	#address-cells = <1>;
 	#size-cells = <1>;
-	lmh_dcvs0: qcom,limits-dcvs@18358800 {
+	lmh_dcvs0: qcom,limits-dcvs@0 {
 		compatible = "qcom,msm-hw-limits";
 		interrupts = <GIC_SPI 32 IRQ_TYPE_LEVEL_HIGH>;
 		qcom,affinity = <0>;
 		reg = <0x18358800 0x1000>,
 			<0x18323000 0x1000>;
+		qcom,no-cooling-device-register;
 		#thermal-sensor-cells = <0>;
 	};
 
-	lmh_dcvs1: qcom,limits-dcvs@18350800 {
+	lmh_dcvs1: qcom,limits-dcvs@1 {
 		compatible = "qcom,msm-hw-limits";
 		interrupts = <GIC_SPI 33 IRQ_TYPE_LEVEL_HIGH>;
 		qcom,affinity = <1>;
 		reg = <0x18350800 0x1000>,
 			<0x18325800 0x1000>;
+		qcom,no-cooling-device-register;
 		#thermal-sensor-cells = <0>;
+	};
+
+	qcom,cpu-isolation {
+		compatible = "qcom,cpu-isolate";
+		cpu0_isolate: cpu0-isolate {
+			qcom,cpu = <&CPU0>;
+			#cooling-cells = <2>;
+		};
+
+		cpu1_isolate: cpu1-isolate {
+			qcom,cpu = <&CPU1>;
+			#cooling-cells = <2>;
+		};
+
+		cpu2_isolate: cpu2-isolate {
+			qcom,cpu = <&CPU2>;
+			#cooling-cells = <2>;
+		};
+
+		cpu3_isolate: cpu3-isolate {
+			qcom,cpu = <&CPU3>;
+			#cooling-cells = <2>;
+		};
+
+		cpu4_isolate: cpu4-isolate {
+			qcom,cpu = <&CPU4>;
+			#cooling-cells = <2>;
+		};
+
+		cpu5_isolate: cpu5-isolate {
+			qcom,cpu = <&CPU5>;
+			#cooling-cells = <2>;
+		};
+
+		cpu6_isolate: cpu6-isolate {
+			qcom,cpu = <&CPU6>;
+			#cooling-cells = <2>;
+		};
+
+		cpu7_isolate: cpu7-isolate {
+			qcom,cpu = <&CPU7>;
+			#cooling-cells = <2>;
+		};
 	};
 };
 
@@ -799,9 +844,7 @@
 		cooling-maps {
 			cpu0_cdev {
 				trip = <&cpu0_config>;
-				cooling-device =
-					<&CPU0 THERMAL_MAX_LIMIT
-						THERMAL_MAX_LIMIT>;
+				cooling-device = <&cpu0_isolate 1 1>;
 			};
 		};
 	};
@@ -822,9 +865,7 @@
 		cooling-maps {
 			cpu1_cdev {
 				trip = <&cpu1_config>;
-				cooling-device =
-					<&CPU1 THERMAL_MAX_LIMIT
-						THERMAL_MAX_LIMIT>;
+				cooling-device = <&cpu1_isolate 1 1>;
 			};
 		};
 	};
@@ -845,9 +886,7 @@
 		cooling-maps {
 			cpu2_cdev {
 				trip = <&cpu2_config>;
-				cooling-device =
-					<&CPU2 THERMAL_MAX_LIMIT
-						THERMAL_MAX_LIMIT>;
+				cooling-device = <&cpu2_isolate 1 1>;
 			};
 		};
 	};
@@ -868,9 +907,7 @@
 		cooling-maps {
 			cpu3_cdev {
 				trip = <&cpu3_config>;
-				cooling-device =
-					<&CPU3 THERMAL_MAX_LIMIT
-						THERMAL_MAX_LIMIT>;
+				cooling-device = <&cpu3_isolate 1 1>;
 			};
 		};
 	};
@@ -891,9 +928,7 @@
 		cooling-maps {
 			cpu4_cdev {
 				trip = <&cpu4_config>;
-				cooling-device =
-					<&CPU4 THERMAL_MAX_LIMIT
-						THERMAL_MAX_LIMIT>;
+				cooling-device = <&cpu4_isolate 1 1>;
 			};
 		};
 	};
@@ -914,9 +949,7 @@
 		cooling-maps {
 			cpu5_cdev {
 				trip = <&cpu5_config>;
-				cooling-device =
-					<&CPU5 THERMAL_MAX_LIMIT
-						THERMAL_MAX_LIMIT>;
+				cooling-device = <&cpu5_isolate 1 1>;
 			};
 		};
 	};
@@ -937,9 +970,7 @@
 		cooling-maps {
 			cpu6_cdev {
 				trip = <&cpu6_0_config>;
-				cooling-device =
-					<&CPU6 THERMAL_MAX_LIMIT
-						THERMAL_MAX_LIMIT>;
+				cooling-device = <&cpu6_isolate 1 1>;
 			};
 		};
 	};
@@ -960,9 +991,7 @@
 		cooling-maps {
 			cpu6_cdev {
 				trip = <&cpu6_1_config>;
-				cooling-device =
-					<&CPU6 THERMAL_MAX_LIMIT
-						THERMAL_MAX_LIMIT>;
+				cooling-device = <&cpu6_isolate 1 1>;
 			};
 		};
 	};
@@ -983,9 +1012,7 @@
 		cooling-maps {
 			cpu7_cdev {
 				trip = <&cpu7_0_config>;
-				cooling-device =
-					<&CPU7 THERMAL_MAX_LIMIT
-						THERMAL_MAX_LIMIT>;
+				cooling-device = <&cpu7_isolate 1 1>;
 			};
 		};
 	};
@@ -1006,9 +1033,7 @@
 		cooling-maps {
 			cpu7_cdev {
 				trip = <&cpu7_1_config>;
-				cooling-device =
-					<&CPU7 THERMAL_MAX_LIMIT
-						THERMAL_MAX_LIMIT>;
+				cooling-device = <&cpu7_isolate 1 1>;
 			};
 		};
 	};

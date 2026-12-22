@@ -33,7 +33,8 @@
 #include "sm7150-sunfish-regulator.dtsi"
 
 &tlmm {
-	goog,ignored-gpios = <59 60 61 62>;
+	/* msm-4.14: goog,ignored-gpios. Not accessible to HLOS. */
+	gpio-reserved-ranges = <59 4>;
 };
 
 &soc {

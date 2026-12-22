@@ -10,14 +10,13 @@
  * GNU General Public License for more details.
  */
 
-#include <dt-bindings/regulator/qcom,rpmh-regulator.h>
+#include <dt-bindings/regulator/qcom,rpmh-regulator-levels.h>
 
-&soc {
+&apps_rsc {
 	/* RPMh regulators */
 	/* PM6150 S2 = VDD_GFX supply */
 	rpmh-regulator-gfxlvl {
 		compatible = "qcom,rpmh-arc-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "gfx.lvl";
 		VDD_GFX_LEVEL:
 		S2A_LEVEL: pm6150_s2_level: regulator-pm6150-s2-level {
@@ -35,7 +34,6 @@
 	/* pm6150 S3 = VDD_MX supply */
 	rpmh-regulator-mxlvl {
 		compatible = "qcom,rpmh-arc-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "mx.lvl";
 
 		VDD_MX_LEVEL:
@@ -66,14 +64,13 @@
 			compatible = "qcom,regulator-cooling-device";
 			regulator-cdev-supply = <&VDD_MX_LEVEL>;
 			regulator-levels = <RPMH_REGULATOR_LEVEL_NOM
-					RPMH_REGULATOR_LEVEL_OFF>;
+					RPMH_REGULATOR_LEVEL_RETENTION>;
 			#cooling-cells = <2>;
 		};
 	};
 
 	rpmh-regulator-smpc1 {
 		compatible = "qcom,rpmh-vrm-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "smpc1";
 		S1C: pm6150l_s1: regulator-pm6150l-s1 {
 			regulator-name = "pm6150l_s1";
@@ -87,7 +84,6 @@
 	/* pm6150l S2 + S3 = 2 phase VDD_CX supply */
 	rpmh-regulator-cxlvl {
 		compatible = "qcom,rpmh-arc-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "cx.lvl";
 		pm6150l-s2-level-parent-supply = <&VDD_MX_LEVEL>;
 		pm6150l-s2-level_ao-parent-supply = <&VDD_MX_LEVEL_AO>;
@@ -129,7 +125,6 @@
 	/* pm6150l S7 = VDD_MSS supply */
 	rpmh-regulator-modemlvl {
 		compatible = "qcom,rpmh-arc-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "mss.lvl";
 
 		VDD_MSS_LEVEL:
@@ -147,7 +142,6 @@
 
 	rpmh-regulator-smpc8 {
 		compatible = "qcom,rpmh-vrm-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "smpc8";
 		S8C: pm6150l_s8: regulator-pm6150l-s8 {
 			regulator-name = "pm6150l_s8";
@@ -160,7 +154,6 @@
 
 	rpmh-regulator-smpf1 {
 		compatible = "qcom,rpmh-vrm-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "smpf1";
 		S1F: pm8009_s1: regulator-pm8009-s1 {
 			regulator-name = "pm8009_s1";
@@ -173,7 +166,6 @@
 
 	rpmh-regulator-smpf2 {
 		compatible = "qcom,rpmh-xob-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "smpf2";
 		S2F: pm8009_s2: regulator-pm8009-s2 {
 			regulator-name = "pm8009_s2";
@@ -185,7 +177,6 @@
 
 	rpmh-regulator-ldoa1 {
 		compatible = "qcom,rpmh-vrm-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "ldoa1";
 		qcom,regulator-type = "pmic5-ldo";
 		qcom,supported-modes =
@@ -204,7 +195,6 @@
 
 	rpmh-regulator-ldoa2 {
 		compatible = "qcom,rpmh-vrm-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "ldoa2";
 		qcom,regulator-type = "pmic5-ldo";
 		qcom,supported-modes =
@@ -223,7 +213,6 @@
 
 	rpmh-regulator-ldoa3 {
 		compatible = "qcom,rpmh-vrm-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "ldoa3";
 		qcom,regulator-type = "pmic5-ldo";
 		qcom,supported-modes =
@@ -242,7 +231,6 @@
 
 	rpmh-regulator-ldoa4 {
 		compatible = "qcom,rpmh-vrm-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "ldoa4";
 		qcom,regulator-type = "pmic5-ldo";
 		qcom,supported-modes =
@@ -261,7 +249,6 @@
 
 	rpmh-regulator-ldoa5 {
 		compatible = "qcom,rpmh-vrm-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "ldoa5";
 		qcom,regulator-type = "pmic5-ldo";
 		qcom,supported-modes =
@@ -280,7 +267,6 @@
 
 	rpmh-regulator-ldoa6 {
 		compatible = "qcom,rpmh-vrm-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "ldoa6";
 		qcom,regulator-type = "pmic5-ldo";
 		qcom,supported-modes =
@@ -300,7 +286,6 @@
 	/* pm6150 L7 = LPI_MX supply */
 	rpmh-regulator-lmxlvl {
 		compatible = "qcom,rpmh-arc-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "lmx.lvl";
 		LPI_MX_LEVEL:
 		L7A_LEVEL: pm6150_l7_level: regulator-pm6150-l7 {
@@ -318,7 +303,6 @@
 	/* pm6150 L8 = LPI_CX supply */
 	rpmh-regulator-lcxlvl {
 		compatible = "qcom,rpmh-arc-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "lcx.lvl";
 		LPI_CX_LEVEL:
 		L8A_LEVEL: pm6150_l8_level: regulator-pm6150-l8 {
@@ -336,7 +320,6 @@
 	/* pm6150 L9 = WCSS_CX supply */
 	rpmh-regulator-ldoa9 {
 		compatible = "qcom,rpmh-vrm-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "ldoa9";
 		qcom,regulator-type = "pmic5-ldo";
 		qcom,supported-modes =
@@ -356,7 +339,6 @@
 
 	rpmh-regulator-ldoa10 {
 		compatible = "qcom,rpmh-vrm-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "ldoa10";
 		qcom,regulator-type = "pmic5-ldo";
 		qcom,supported-modes =
@@ -375,7 +357,6 @@
 
 	rpmh-regulator-ldoa11 {
 		compatible = "qcom,rpmh-vrm-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "ldoa11";
 		qcom,regulator-type = "pmic5-ldo";
 		qcom,supported-modes =
@@ -394,7 +375,6 @@
 
 	rpmh-regulator-ldoa12 {
 		compatible = "qcom,rpmh-vrm-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "ldoa12";
 		qcom,regulator-type = "pmic5-ldo";
 		qcom,supported-modes =
@@ -413,7 +393,6 @@
 
 	rpmh-regulator-ldoa13 {
 		compatible = "qcom,rpmh-vrm-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "ldoa13";
 		qcom,regulator-type = "pmic5-ldo";
 		qcom,supported-modes =
@@ -432,7 +411,6 @@
 
 	rpmh-regulator-ldoa14 {
 		compatible = "qcom,rpmh-vrm-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "ldoa14";
 		qcom,regulator-type = "pmic5-ldo";
 		qcom,supported-modes =
@@ -451,7 +429,6 @@
 
 	rpmh-regulator-ldoa15 {
 		compatible = "qcom,rpmh-vrm-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "ldoa15";
 		qcom,regulator-type = "pmic5-ldo";
 		qcom,supported-modes =
@@ -470,7 +447,6 @@
 
 	rpmh-regulator-ldoa16 {
 		compatible = "qcom,rpmh-vrm-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "ldoa16";
 		qcom,regulator-type = "pmic5-ldo";
 		qcom,supported-modes =
@@ -489,7 +465,6 @@
 
 	rpmh-regulator-ldoa17 {
 		compatible = "qcom,rpmh-vrm-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "ldoa17";
 		qcom,regulator-type = "pmic5-ldo";
 		qcom,supported-modes =
@@ -510,7 +485,6 @@
 
 	rpmh-regulator-ldoa18 {
 		compatible = "qcom,rpmh-xob-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "ldoa18";
 		L18A: pm6150_l18: regulator-pm6150-l18 {
 			regulator-name = "pm6150_l18";
@@ -522,7 +496,6 @@
 
 	rpmh-regulator-ldoa19 {
 		compatible = "qcom,rpmh-vrm-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "ldoa19";
 		qcom,regulator-type = "pmic5-ldo";
 		qcom,supported-modes =
@@ -541,7 +514,6 @@
 
 	rpmh-regulator-ldoc1 {
 		compatible = "qcom,rpmh-vrm-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "ldoc1";
 		qcom,regulator-type = "pmic5-ldo";
 		qcom,supported-modes =
@@ -560,7 +532,6 @@
 
 	rpmh-regulator-ldoc2 {
 		compatible = "qcom,rpmh-vrm-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "ldoc2";
 		qcom,regulator-type = "pmic5-ldo";
 		qcom,supported-modes =
@@ -579,7 +550,6 @@
 
 	rpmh-regulator-ldoc3 {
 		compatible = "qcom,rpmh-vrm-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "ldoc3";
 		qcom,regulator-type = "pmic5-ldo";
 		qcom,supported-modes =
@@ -598,7 +568,6 @@
 
 	rpmh-regulator-ldoc4 {
 		compatible = "qcom,rpmh-vrm-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "ldoc4";
 		qcom,regulator-type = "pmic5-ldo";
 		qcom,supported-modes =
@@ -617,7 +586,6 @@
 
 	rpmh-regulator-ldoc5 {
 		compatible = "qcom,rpmh-vrm-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "ldoc5";
 		qcom,regulator-type = "pmic5-ldo";
 		qcom,supported-modes =
@@ -636,7 +604,6 @@
 
 	rpmh-regulator-ldoc6 {
 		compatible = "qcom,rpmh-vrm-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "ldoc6";
 		qcom,regulator-type = "pmic5-ldo";
 		qcom,supported-modes =
@@ -655,7 +622,6 @@
 
 	rpmh-regulator-ldoc7 {
 		compatible = "qcom,rpmh-vrm-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "ldoc7";
 		qcom,regulator-type = "pmic5-ldo";
 		qcom,supported-modes =
@@ -674,7 +640,6 @@
 
 	rpmh-regulator-ldoc8 {
 		compatible = "qcom,rpmh-vrm-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "ldoc8";
 		qcom,regulator-type = "pmic5-ldo";
 		qcom,supported-modes =
@@ -693,7 +658,6 @@
 
 	rpmh-regulator-ldoc9 {
 		compatible = "qcom,rpmh-vrm-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "ldoc9";
 		qcom,regulator-type = "pmic5-ldo";
 		qcom,supported-modes =
@@ -712,7 +676,6 @@
 
 	rpmh-regulator-ldoc10 {
 		compatible = "qcom,rpmh-vrm-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "ldoc10";
 		qcom,regulator-type = "pmic5-ldo";
 		qcom,supported-modes =
@@ -731,7 +694,6 @@
 
 	rpmh-regulator-ldoc11 {
 		compatible = "qcom,rpmh-vrm-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "ldoc11";
 		qcom,regulator-type = "pmic5-ldo";
 		qcom,supported-modes =
@@ -750,7 +712,6 @@
 
 	rpmh-regulator-bobc1 {
 		compatible = "qcom,rpmh-vrm-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "bobc1";
 		qcom,regulator-type = "pmic5-bob";
 		qcom,supported-modes =
@@ -781,7 +742,6 @@
 
 	rpmh-regulator-ldof1 {
 		compatible = "qcom,rpmh-vrm-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "ldof1";
 		qcom,regulator-type = "pmic5-ldo";
 		qcom,supported-modes =
@@ -800,7 +760,6 @@
 
 	rpmh-regulator-ldof2 {
 		compatible = "qcom,rpmh-xob-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "ldof2";
 		L2F: pm8009_l2: regulator-pm8009-l2 {
 			regulator-name = "pm8009_l2";
@@ -812,7 +771,6 @@
 
 	rpmh-regulator-ldof4 {
 		compatible = "qcom,rpmh-vrm-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "ldof4";
 		qcom,regulator-type = "pmic5-ldo";
 		qcom,supported-modes =
@@ -831,7 +789,6 @@
 
 	rpmh-regulator-ldof5 {
 		compatible = "qcom,rpmh-vrm-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "ldof5";
 		qcom,regulator-type = "pmic5-ldo";
 		qcom,supported-modes =
@@ -850,7 +807,6 @@
 
 	rpmh-regulator-ldof6 {
 		compatible = "qcom,rpmh-vrm-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "ldof6";
 		qcom,regulator-type = "pmic5-ldo";
 		qcom,supported-modes =
@@ -869,7 +825,6 @@
 
 	rpmh-regulator-ldof7 {
 		compatible = "qcom,rpmh-xob-regulator";
-		mboxes = <&apps_rsc 0>;
 		qcom,resource-name = "ldof7";
 		L7F: pm8009_l7: regulator-pm8009-l7 {
 			regulator-name = "pm8009_l7";
@@ -879,6 +834,9 @@
 		};
 	};
 
+};
+
+&soc {
 	refgen: refgen-regulator@ff1000 {
 		compatible = "qcom,refgen-regulator";
 		reg = <0xff1000 0x60>;

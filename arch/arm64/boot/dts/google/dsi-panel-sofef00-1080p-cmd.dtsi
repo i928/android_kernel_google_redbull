@@ -11,7 +11,7 @@
  */
 
 &mdss_mdp {
-	dsi_sofef00_sdc_1080p_cmd: qcom,mdss_dsi_sofef00_sdc_1080p_cmd {
+	dsi_sofef00_sdc_1080p_cmd: dsi_sofef00_sdc_1080p_cmd_display {
 		qcom,mdss-dsi-panel-name = "sofef00 cmd mode dsi sdc panel";
 		qcom,mdss-dsi-panel-type = "dsi_cmd_mode";
 		qcom,mdss-dsi-panel-physical-type = "oled";
