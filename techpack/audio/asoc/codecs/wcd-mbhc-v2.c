@@ -744,8 +744,17 @@ void wcd_mbhc_report_plug(struct wcd_mbhc *mbhc, int insertion,
 		}
 
 		if (mbhc->current_plug == MBHC_PLUG_TYPE_HEADSET &&
-			jack_type == SND_JACK_HEADPHONE)
+			jack_type == SND_JACK_HEADPHONE) {
 			mbhc->hph_status &= ~SND_JACK_HEADSET;
+			/*
+			 * Android ends up with no wired device at all when
+			 * only the mic goes away. Unplug the headset first, so
+			 * that the headphone arrives as a new device.
+			 */
+			if (IS_ENABLED(CONFIG_BOARD_SUNFISH))
+				wcd_mbhc_jack_report(mbhc, &mbhc->headset_jack,
+						     0, WCD_MBHC_JACK_MASK);
+		}
 
 		/* Report insertion */
 		if (jack_type == SND_JACK_HEADPHONE)

@@ -723,6 +723,22 @@ static void wcd_correct_swch_plug(struct work_struct *work)
 	plug_type = wcd_mbhc_get_plug_from_adc(mbhc, output_mv);
 
 	/*
+	 * The sunfish jack reports a plug that is still sliding in, and a
+	 * headphone then reads as a headset (460..700 mV instead of 0).
+	 * Measure a headset again until it is stable before reporting it.
+	 */
+	for (try = 0; IS_ENABLED(CONFIG_BOARD_SUNFISH) && try < 5 &&
+	     plug_type == MBHC_PLUG_TYPE_HEADSET; try++) {
+		msleep(150);
+		if (mbhc->hs_detect_work_stop) {
+			wcd_micbias_disable(mbhc);
+			goto exit;
+		}
+		output_mv = wcd_measure_adc_continuous(mbhc);
+		plug_type = wcd_mbhc_get_plug_from_adc(mbhc, output_mv);
+	}
+
+	/*
 	 * Report plug type if it is either headset or headphone
 	 * else start the 3 sec loop
 	 */
