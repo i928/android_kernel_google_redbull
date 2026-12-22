@@ -150,4 +150,5 @@ ccflags-$(CONFIG_REGULATOR_DEBUG) += -DDEBUG
 
 # Pixel 3 (b1c1), from msm-4.14
 obj-$(CONFIG_REGULATOR_MAX77826) += max77826.o
+obj-$(CONFIG_REGULATOR_SLG51000) += slg51000-regulator.o
 obj-$(CONFIG_REGULATOR_TPS) += tps-regulator.o
