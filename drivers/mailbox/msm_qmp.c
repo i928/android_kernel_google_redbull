@@ -337,6 +337,15 @@ static int qmp_startup(struct mbox_chan *chan)
 	if (!mbox)
 		return -EINVAL;
 
+	/*
+	 * As msm-4.14: do not wait for a remote that is not running yet. The
+	 * NPU's firmware loads much later, its probe would block for 5 s.
+	 */
+	if (IS_ENABLED(CONFIG_BOARD_SUNFISH) &&
+	    !completion_done(&mbox->link_complete) &&
+	    !of_property_read_bool(mbox->ctrl.dev->of_node, "qcom,early-boot"))
+		return -EAGAIN;
+
 	ret = wait_for_completion_timeout(&mbox->link_complete,
 					  msecs_to_jiffies(QMP_TOUT_MS));
 	if (!ret)
