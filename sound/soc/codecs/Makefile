@@ -518,3 +518,4 @@ obj-$(CONFIG_SND_SOC_TPA6130A2)	+= snd-soc-tpa6130a2.o
 
 # Knowles IAxxx (Pixel 4 floral), from msm-4.14
 obj-$(CONFIG_SND_SOC_IAXXX)	+= adnc/
+obj-$(CONFIG_SND_SOC_SUNFISH_CODECS)	+= sunfish/

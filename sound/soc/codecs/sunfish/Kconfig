@@ -1,0 +1,9 @@
+config SND_SOC_SUNFISH_CODECS
+	bool "Pixel 4a (sunfish) amplifiers and RT5514 DSP"
+	depends on SND_SOC && I2C && SPI_MASTER
+	select SND_SOC_COMPRESS
+	select SND_SOC_RL6231
+	select REGMAP_I2C
+	help
+	  Cirrus CS35L41 speaker amplifiers, Realtek RT5514 DSP and the
+	  codec_detect sysfs device of the Pixel 4a, from msm-4.14.

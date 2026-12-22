@@ -41,6 +41,8 @@
 #include <linux/codec-misc.h>
 #endif
 
+#define DRV_NAME "rt5514-spi-dai"
+
 #define COPY_WORK_DELAY_TIME_MS 100
 #define WAKEUP_TIMEOUT	5000
 #define MAX_STREAM_FLAG	3
@@ -53,8 +55,8 @@ EXPORT_SYMBOL_GPL(rt5514_g_i2c_regmap);
 static struct spi_device *rt5514_spi;
 static struct mutex spi_lock;
 static struct mutex switch_lock;
-static struct wakeup_source rt5514_spi_ws;
-static struct wakeup_source rt5514_watchdog_ws;
+static struct wakeup_source *rt5514_spi_ws;
+static struct wakeup_source *rt5514_watchdog_ws;
 static u32 spi_switch_mask;
 static int handshake_gpio, handshake_ack_irq;
 struct completion switch_ack;
@@ -983,16 +985,16 @@ static void rt5514_spi_start_work(struct work_struct *work) {
 		container_of(work, struct rt5514_dsp, start_work.work);
 	struct snd_soc_component *component = rt5514_dsp->component;
 
-	__pm_stay_awake(&rt5514_watchdog_ws);
+	__pm_stay_awake(rt5514_watchdog_ws);
 	if (!snd_power_wait(component->card->snd_card, SNDRV_CTL_POWER_D0)) {
 		if (rt5514_watchdog_dbg_info(rt5514_dsp)) {
 			if (rt5514_watchdog_handler_cb)
 				rt5514_watchdog_handler_cb();
-			__pm_relax(&rt5514_watchdog_ws);
+			__pm_relax(rt5514_watchdog_ws);
 			return;
 		}
 	}
-	__pm_relax(&rt5514_watchdog_ws);
+	__pm_relax(rt5514_watchdog_ws);
 
 	mutex_lock(&rt5514_dsp->dma_lock);
 	if (!(rt5514_dsp->substream[0] && rt5514_dsp->substream[0]->pcm) &&
@@ -1054,8 +1056,10 @@ static int rt5514_spi_hw_params(struct snd_pcm_substream *substream,
 {
 	struct snd_soc_pcm_runtime *rtd = substream->private_data;
 	struct snd_soc_dai *cpu_dai = rtd->cpu_dai;
+	struct snd_soc_component *component =
+			snd_soc_rtdcom_lookup(rtd, DRV_NAME);
 	struct rt5514_dsp *rt5514_dsp =
-			snd_soc_platform_get_drvdata(rtd->platform);
+			snd_soc_component_get_drvdata(component);
 	int ret;
 
 	if (cpu_dai->id > 2)
@@ -1080,8 +1084,10 @@ static int rt5514_spi_hw_free(struct snd_pcm_substream *substream)
 {
 	struct snd_soc_pcm_runtime *rtd = substream->private_data;
 	struct snd_soc_dai *cpu_dai = rtd->cpu_dai;
+	struct snd_soc_component *component =
+			snd_soc_rtdcom_lookup(rtd, DRV_NAME);
 	struct rt5514_dsp *rt5514_dsp =
-			snd_soc_platform_get_drvdata(rtd->platform);
+			snd_soc_component_get_drvdata(component);
 
 	if (cpu_dai->id > 2)
 		return 0;
@@ -1120,8 +1126,10 @@ static snd_pcm_uframes_t rt5514_spi_pcm_pointer(
 	struct snd_pcm_runtime *runtime = substream->runtime;
 	struct snd_soc_pcm_runtime *rtd = substream->private_data;
 	struct snd_soc_dai *cpu_dai = rtd->cpu_dai;
+	struct snd_soc_component *component =
+			snd_soc_rtdcom_lookup(rtd, DRV_NAME);
 	struct rt5514_dsp *rt5514_dsp =
-		snd_soc_platform_get_drvdata(rtd->platform);
+			snd_soc_component_get_drvdata(component);
 
 	return bytes_to_frames(runtime, rt5514_dsp->dma_offset[cpu_dai->id]);
 }
@@ -1131,7 +1139,6 @@ static const struct snd_pcm_ops rt5514_spi_pcm_ops = {
 	.hw_params	= rt5514_spi_hw_params,
 	.hw_free	= rt5514_spi_hw_free,
 	.pointer	= rt5514_spi_pcm_pointer,
-	.mmap		= snd_pcm_lib_mmap_vmalloc,
 	.page		= snd_pcm_lib_get_vmalloc_page,
 };
 
@@ -1163,7 +1170,7 @@ static int rt5514_pcm_parse_dp(struct rt5514_dsp *rt5514_dsp,
 	return 0;
 }
 
-static int rt5514_spi_pcm_probe(struct snd_soc_platform *platform)
+static int rt5514_spi_pcm_probe(struct snd_soc_component *component)
 {
 	struct rt5514_dsp *rt5514_dsp;
 	int ret;
@@ -1171,8 +1178,10 @@ static int rt5514_spi_pcm_probe(struct snd_soc_platform *platform)
 	if (!rt5514_g_i2c_regmap)
 		return -EPROBE_DEFER;
 
-	rt5514_dsp = devm_kzalloc(platform->dev, sizeof(*rt5514_dsp),
+	rt5514_dsp = devm_kzalloc(component->dev, sizeof(*rt5514_dsp),
 			GFP_KERNEL);
+	if (!rt5514_dsp)
+		return -ENOMEM;
 
 	rt5514_g_dsp = rt5514_dsp;
 
@@ -1182,7 +1191,7 @@ static int rt5514_spi_pcm_probe(struct snd_soc_platform *platform)
 
 	rt5514_g_dsp = rt5514_dsp;
 
-	rt5514_dsp->component = &platform->component;
+	rt5514_dsp->component = component;
 	mutex_init(&rt5514_dsp->dma_lock);
 	INIT_DELAYED_WORK(&rt5514_dsp->copy_work_0, rt5514_spi_copy_work_0);
 	INIT_DELAYED_WORK(&rt5514_dsp->copy_work_1, rt5514_spi_copy_work_1);
@@ -1190,7 +1199,7 @@ static int rt5514_spi_pcm_probe(struct snd_soc_platform *platform)
 	INIT_DELAYED_WORK(&rt5514_dsp->start_work, rt5514_spi_start_work);
 	INIT_DELAYED_WORK(&rt5514_dsp->adc_work, rt5514_spi_adc_start);
 	INIT_DELAYED_WORK(&rt5514_dsp->chre_chk_work, rt5514_chre_check_work);
-	snd_soc_platform_set_drvdata(platform, rt5514_dsp);
+	snd_soc_component_set_drvdata(component, rt5514_dsp);
 
 	if (rt5514_spi->irq) {
 		ret = devm_request_threaded_irq(&rt5514_spi->dev,
@@ -1208,17 +1217,13 @@ static int rt5514_spi_pcm_probe(struct snd_soc_platform *platform)
 	codec_detect_number_callback(rt5514_codec_hwinfo);
 #endif
 
-	return 0;
+	return rt5514_spi_fe_dai_probe(component);
 }
 
-static struct snd_soc_platform_driver rt5514_spi_platform = {
+static const struct snd_soc_component_driver rt5514_spi_dai_component = {
+	.name = DRV_NAME,
 	.probe = rt5514_spi_pcm_probe,
 	.ops = &rt5514_spi_pcm_ops,
-};
-
-static const struct snd_soc_component_driver rt5514_spi_dai_component = {
-	.name		= "rt5514-spi-dai",
-	.probe = rt5514_spi_fe_dai_probe,
 	.dapm_widgets = rt5514_spi_dapm_widgets,
 	.num_dapm_widgets = ARRAY_SIZE(rt5514_spi_dapm_widgets),
 	.dapm_routes = intercon_common,
@@ -1246,12 +1251,12 @@ int rt5514_spi_burst_read(unsigned int addr, u8 *rxbuf, size_t len)
 	struct snd_soc_component *component = rt5514_g_dsp->component;
 
 	mutex_lock(&spi_lock);
-	__pm_stay_awake(&rt5514_spi_ws);
+	__pm_stay_awake(rt5514_spi_ws);
 
 	if (snd_power_wait(component->card->snd_card, SNDRV_CTL_POWER_D0)) {
 		dev_err(rt5514_g_dsp->dev, "%s: Request in suspend\n",
 			__func__);
-		__pm_relax(&rt5514_spi_ws);
+		__pm_relax(rt5514_spi_ws);
 		mutex_unlock(&spi_lock);
 		return false;
 	}
@@ -1291,7 +1296,7 @@ int rt5514_spi_burst_read(unsigned int addr, u8 *rxbuf, size_t len)
 		if (status) {
 			kfree(read_buf);
 			kfree(write_buf);
-			__pm_relax(&rt5514_spi_ws);
+			__pm_relax(rt5514_spi_ws);
 			mutex_unlock(&spi_lock);
 			return false;
 		}
@@ -1324,7 +1329,7 @@ int rt5514_spi_burst_read(unsigned int addr, u8 *rxbuf, size_t len)
 	kfree(read_buf);
 	kfree(write_buf);
 
-	__pm_relax(&rt5514_spi_ws);
+	__pm_relax(rt5514_spi_ws);
 	mutex_unlock(&spi_lock);
 
 	return true;
@@ -1353,13 +1358,13 @@ int rt5514_spi_burst_write(u32 addr, const u8 *txbuf, size_t len)
 		return -ENOMEM;
 
 	mutex_lock(&spi_lock);
-	__pm_stay_awake(&rt5514_spi_ws);
+	__pm_stay_awake(rt5514_spi_ws);
 
 	if (snd_power_wait(component->card->snd_card, SNDRV_CTL_POWER_D0)) {
 		dev_err(rt5514_g_dsp->dev, "%s: Request in suspend\n",
 			__func__);
 		kfree(write_buf);
-		__pm_relax(&rt5514_spi_ws);
+		__pm_relax(rt5514_spi_ws);
 		mutex_unlock(&spi_lock);
 		return -ETIMEDOUT;
 	}
@@ -1399,7 +1404,7 @@ int rt5514_spi_burst_write(u32 addr, const u8 *txbuf, size_t len)
 
 	kfree(write_buf);
 
-	__pm_relax(&rt5514_spi_ws);
+	__pm_relax(rt5514_spi_ws);
 	mutex_unlock(&spi_lock);
 
 	return 0;
@@ -1415,13 +1420,12 @@ static int rt5514_spi_probe(struct spi_device *spi)
 	rt5514_spi = spi;
 	mutex_init(&spi_lock);
 	mutex_init(&switch_lock);
-	wakeup_source_init(&rt5514_spi_ws, "rt5514-spi");
-	wakeup_source_init(&rt5514_watchdog_ws, "rt5514-watchdog");
-
-	ret = devm_snd_soc_register_platform(&spi->dev, &rt5514_spi_platform);
-	if (ret < 0) {
-		dev_err(&spi->dev, "Failed to register platform.\n");
-		return ret;
+	rt5514_spi_ws = wakeup_source_register(&spi->dev, "rt5514-spi");
+	rt5514_watchdog_ws = wakeup_source_register(&spi->dev,
+						    "rt5514-watchdog");
+	if (!rt5514_spi_ws || !rt5514_watchdog_ws) {
+		ret = -ENOMEM;
+		goto err_ws;
 	}
 
 	ret = devm_snd_soc_register_component(&spi->dev,
@@ -1430,7 +1434,7 @@ static int rt5514_spi_probe(struct spi_device *spi)
 					      ARRAY_SIZE(rt5514_spi_dai));
 	if (ret < 0) {
 		dev_err(&spi->dev, "Failed to register component.\n");
-		return ret;
+		goto err_ws;
 	}
 
 	spi_switch_mask = 0;
@@ -1492,6 +1496,11 @@ no_handshake:
 	rt5514_spi_request_switch(SPI_SWITCH_MASK_NO_IRQ, 1);
 	dev_info(&spi->dev, " rt5514-spi init success without handshake\n");
 	return 0;
+
+err_ws:
+	wakeup_source_unregister(rt5514_watchdog_ws);
+	wakeup_source_unregister(rt5514_spi_ws);
+	return ret;
 }
 
 static int rt5514_suspend(struct device *dev)
